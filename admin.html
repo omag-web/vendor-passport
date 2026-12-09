@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor review · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Host+Grotesk:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1280px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 0; cursor: pointer; font: 500 14px var(--sans); color: var(--cream); background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  .tab[aria-pressed=true] { background: linear-gradient(180deg, var(--gold-1), var(--gold-2)); color: var(--gold-ink); box-shadow: none; }
+  .tab b { font-family: var(--mono); font-weight: 500; margin-left: 6px; }
+  .grow { flex: 1 1 200px; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+  .switch button { width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 3px; background: #2a3242; cursor: pointer; display: flex; }
+  .switch button span { width: 26px; height: 26px; border-radius: 50%; background: var(--cream); transition: transform .2s; }
+  .switch button[aria-checked=true] { background: var(--gold-2); }
+  .switch button[aria-checked=true] span { transform: translateX(20px); }
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; align-items: start; }
+  @media (max-width: 1000px) { .main { grid-template-columns: minmax(0, 1fr); } }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font: 500 11px var(--mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--c45); padding: 0 10px 10px; }
+  td { padding: 12px 10px; border-top: 1px solid rgba(255,255,255,.06); vertical-align: middle; }
+  tr.row { cursor: pointer; } tr.row:hover td { background: rgba(255,255,255,.03); } tr.row.sel td { background: rgba(212,176,106,.08); }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+  .st i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .st.not_started i { border: 1.5px dashed var(--c45); } .st.submitted i { background: var(--slate); } .st.approved i { background: var(--gold); }
+  .num { font-family: var(--mono); font-size: 13px; color: var(--c60); white-space: nowrap; }
+  .detail { position: sticky; top: 16px; }
+  .detail .phone { width: 100%; margin: 6px 0 18px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
+  @media (max-width: 640px) { .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo.webp" alt="OMAG 50" width="120" height="93">
+    <div><div class="kicker">Vendor Passport · Admin</div><h1>Vendor cards</h1></div>
+    <span class="grow"></span>
+    <button class="btn small" id="signout" hidden>Sign out</button>
+  </header>
+
+  <!-- sign in -->
+  <form id="login" class="panel" style="max-width: 420px" hidden>
+    <h2 style="margin-bottom: 14px">Staff sign in</h2>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
+    <div class="banner bad" id="loginErr" hidden></div>
+    <button class="btn gold" type="submit">Sign in</button>
+  </form>
+
+  <section id="app" hidden>
+    <div class="bar">
+      <div class="tabs" role="group" aria-label="Filter">
+        <button class="tab" data-f="all" aria-pressed="true">All<b id="n-all">0</b></button>
+        <button class="tab" data-f="submitted" aria-pressed="false">Needs review<b id="n-submitted">0</b></button>
+        <button class="tab" data-f="not_started" aria-pressed="false">Not started<b id="n-not_started">0</b></button>
+        <button class="tab" data-f="approved" aria-pressed="false">Approved<b id="n-approved">0</b></button>
+      </div>
+      <input id="q" type="text" placeholder="Search company or contact" class="grow" style="max-width: 320px" aria-label="Search">
+      <span class="grow"></span>
+      <label class="switch"><button type="button" role="switch" id="lock" aria-checked="false" aria-label="Lock vendor editing"><span></span></button>Lock editing</label>
+    </div>
+
+    <div class="bar" style="margin-top: 0">
+      <button class="btn small" id="copyAll">Copy mail-merge list</button>
+      <button class="btn small" id="copyRemind">Copy reminder list (not started)</button>
+      <button class="btn small" id="importBtn">Import vendors</button>
+    </div>
+
+    <div class="panel" id="importPanel" hidden style="margin-bottom: 18px">
+      <h2 style="margin-bottom: 8px">Import vendors</h2>
+      <p class="muted" style="margin: 0 0 12px">Paste from Excel or a CSV, with a header row: <code>company, contact_name, contact_email, booth</code>. Each vendor gets a private link.</p>
+      <textarea id="csv" style="min-height: 140px" placeholder="company,contact_name,contact_email,booth&#10;Acme Pipe & Supply,Dana Ortiz,dana@acme.com,14"></textarea>
+      <div class="banner" id="importMsg" hidden style="margin: 12px 0 0"></div>
+      <div class="btns" style="margin-top: 12px"><button class="btn gold small" id="importGo">Import</button><button class="btn small" id="importCancel">Cancel</button></div>
+    </div>
+
+    <div class="main">
+      <div class="panel" style="padding: 14px 8px; overflow-x: auto">
+        <table>
+          <thead><tr><th>Company</th><th class="hide-sm">Booth</th><th class="hide-sm">Contact</th><th>Status</th><th class="hide-sm">Updated</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="muted" id="empty" hidden style="padding: 16px 10px; margin: 0">No vendors here.</p>
+      </div>
+
+      <aside class="panel detail" id="detail" aria-live="polite">
+        <p class="muted" style="margin: 0">Pick a vendor to review their card.</p>
+      </aside>
+    </div>
+  </section>
+  <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only. Sign in with anything. Fill in config.js to connect Supabase.</p>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<template id="detailTpl">
+  <div class="kicker" style="margin-bottom: 4px">Review</div>
+  <h2 data-k="company"></h2>
+  <p class="num" data-k="contact" style="margin: 4px 0 12px"></p>
+  <div class="phone"><div data-k="card"></div></div>
+  <form data-k="form" novalidate>
+    <div class="field"><label for="d_short_name">Display name</label><input id="d_short_name" name="short_name" type="text"><span class="err" data-err="short_name"></span></div>
+    <div class="field"><label for="d_blurb">What they offer</label><textarea id="d_blurb" name="blurb"></textarea><span class="count" data-k="count"></span><span class="err" data-err="blurb"></span></div>
+    <div class="field"><label for="d_website">Website</label><input id="d_website" name="website" type="url"><span class="err" data-err="website"></span></div>
+    <div class="row2">
+      <div class="field"><label for="d_category">Category</label><select id="d_category" name="category"><option value="">—</option></select><span class="err" data-err="category"></span></div>
+      <div class="field"><label for="d_booth">Booth</label><input id="d_booth" name="booth" type="text"></div>
+    </div>
+    <div class="field"><label for="d_lead_email">Leads go to</label><input id="d_lead_email" name="lead_email" type="email"><span class="err" data-err="lead_email"></span></div>
+    <div class="field"><label for="d_logo">Replace logo</label><input id="d_logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><span class="err" data-err="logo"></span></div>
+    <div class="btns">
+      <button class="btn gold" type="submit" data-k="approve">Save &amp; approve</button>
+      <button class="btn" type="button" data-k="save">Save</button>
+      <button class="btn" type="button" data-k="unapprove">Move back to review</button>
+      <button class="btn" type="button" data-k="copy">Copy vendor link</button>
+    </div>
+  </form>
+</template>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/card.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const cfg = window.PASSPORT_CONFIG || {};
+  const LABEL = { not_started: "Not started", submitted: "Needs review", approved: "Approved" };
+  const EDIT = ["short_name", "blurb", "website", "category", "booth", "lead_email"];
+  let vendors = [], filter = "all", selected = null, me = null;
+
+  if (!API.LIVE) $("demo").hidden = false;
+
+  function toast(msg) {
+    const t = $("toast"); t.innerHTML = "";
+    const c = document.createElement("span"); c.className = "chip"; c.innerHTML = '<span class="dot">✓</span>';
+    c.appendChild(document.createTextNode(msg)); t.appendChild(c);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.innerHTML = ""), 2600);
+  }
+  const vendorLink = (v) => {
+    const base = cfg.VENDOR_PAGE_URL || new URL("vendor.html", location.href).href.split("?")[0];
+    return `${base}?v=${encodeURIComponent(v.token)}`;
+  };
+  const when = (iso) => iso ? new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" }) : "—";
+
+  /* ---------- CSV ---------- */
+  function parseCSV(text) {
+    const delim = text.includes("\t") ? "\t" : ",";
+    const rows = []; let row = [], cell = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim()));
+  }
+  const csvCell = (s) => { s = s == null ? "" : String(s); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); toast(msg); }
+    catch (e) { toast("Couldn't copy. Your browser blocked the clipboard."); }
+  }
+
+  /* ---------- list ---------- */
+  function renderList() {
+    const q = $("q").value.trim().toLowerCase();
+    const counts = { all: vendors.length, not_started: 0, submitted: 0, approved: 0 };
+    vendors.forEach((v) => counts[v.status]++);
+    Object.keys(counts).forEach((k) => ($("n-" + k).textContent = counts[k]));
+    const list = vendors.filter((v) => (filter === "all" || v.status === filter) &&
+      (!q || [v.company, v.short_name, v.contact_name, v.contact_email].some((s) => s && s.toLowerCase().includes(q))));
+    const body = $("rows"); body.textContent = "";
+    for (const v of list) {
+      const tr = document.createElement("tr"); tr.className = "row" + (selected && selected.id === v.id ? " sel" : "");
+      tr.tabIndex = 0; tr.dataset.id = v.id;
+      const cells = [
+        [v.short_name || v.company, v.short_name && v.short_name !== v.company ? v.company : ""],
+        [v.booth || "—"], [v.contact_name || "", v.contact_email || ""], null, [when(v.updated_at)],
+      ];
+      cells.forEach((c, i) => {
+        const td = document.createElement("td");
+        if (i === 1 || i === 2 || i === 4) td.className = "hide-sm";
+        if (c === null) {
+          const s = document.createElement("span"); s.className = "st " + v.status;
+          s.appendChild(document.createElement("i")); s.appendChild(document.createTextNode(LABEL[v.status])); td.appendChild(s);
+        } else {
+          const a = document.createElement("div"); a.textContent = c[0]; if (i === 0) a.style.fontWeight = "600"; if (i === 1 || i === 4) a.className = "num";
+          td.appendChild(a);
+          if (c[1]) { const b = document.createElement("div"); b.className = "num"; b.textContent = c[1]; td.appendChild(b); }
+        }
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    }
+    $("empty").hidden = list.length > 0;
+  }
+
+  /* ---------- detail ---------- */
+  function renderDetail() {
+    const d = $("detail"); d.textContent = "";
+    if (!selected) { const p = document.createElement("p"); p.className = "muted"; p.style.margin = 0; p.textContent = "Pick a vendor to review their card."; d.appendChild(p); return; }
+    const v = selected;
+    d.appendChild($("detailTpl").content.cloneNode(true));
+    const k = (n) => d.querySelector(`[data-k="${n}"]`);
+    k("company").textContent = v.company;
+    k("contact").textContent = [v.contact_name, v.contact_email, LABEL[v.status]].filter(Boolean).join(" · ");
+    const form = k("form");
+    const sel = form.elements.category;
+    API.CATEGORIES.forEach((c) => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
+    EDIT.forEach((f) => (form.elements[f].value = v[f] || ""));
+    let logo = null;
+    const draw = () => {
+      const vals = Object.fromEntries(EDIT.map((f) => [f, form.elements[f].value]));
+      VendorCard.renderCard(k("card"), { ...v, ...vals, logo_data: logo || v.logo_data });
+      const n = vals.blurb.trim().length; k("count").textContent = `${n} / ${API.LIMITS.blurb}`; k("count").classList.toggle("over", n > API.LIMITS.blurb);
+    };
+    form.addEventListener("input", draw); draw();
+    d.querySelector("#d_logo").addEventListener("change", async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { logo = await VendorCard.resizeLogo(f); d.querySelector('[data-err="logo"]').textContent = ""; draw(); }
+      catch (err) { d.querySelector('[data-err="logo"]').textContent = err.message; }
+    });
+    k("unapprove").hidden = v.status !== "approved";
+
+    async function save(status) {
+      const vals = Object.fromEntries(EDIT.map((f) => [f, form.elements[f].value.trim() || null]));
+      const errs = API.validate({ ...vals, short_name: vals.short_name || "" });
+      if (status !== "approved" && !vals.short_name) delete errs.short_name;
+      d.querySelectorAll("[data-err]").forEach((e) => { if (e.dataset.err !== "logo") e.textContent = errs[e.dataset.err] || ""; });
+      if (Object.keys(errs).length) return;
+      const patch = { ...vals };
+      if (vals.lead_email) patch.lead_email = vals.lead_email.toLowerCase();
+      if (logo) patch.logo_data = logo;
+      if (status === "approved") Object.assign(patch, { status, approved_at: new Date().toISOString(), approved_by: me.email });
+      if (status === "submitted") Object.assign(patch, { status, approved_at: null, approved_by: null });
+      try {
+        const updated = await API.updateVendor(v.id, patch);
+        vendors = vendors.map((x) => (x.id === v.id ? updated : x)); selected = updated;
+        renderList(); renderDetail();
+        toast(status === "approved" ? "Approved" : status === "submitted" ? "Moved back to review" : "Saved");
+      } catch (err) { toast("Couldn't save: " + err.message); }
+    }
+    form.addEventListener("submit", (e) => { e.preventDefault(); save("approved"); });
+    k("save").addEventListener("click", () => save(null));
+    k("unapprove").addEventListener("click", () => save("submitted"));
+    k("copy").addEventListener("click", () => copy(vendorLink(v), "Vendor link copied"));
+  }
+
+  /* ---------- wiring ---------- */
+  async function loadAll() {
+    vendors = await API.listVendors();
+    const locked = await API.getLocked(); $("lock").setAttribute("aria-checked", String(locked));
+    if (selected) selected = vendors.find((v) => v.id === selected.id) || null;
+    renderList(); renderDetail();
+  }
+
+  $("rows").addEventListener("click", (e) => {
+    const tr = e.target.closest("tr.row"); if (!tr) return;
+    selected = vendors.find((v) => v.id === tr.dataset.id); renderList(); renderDetail();
+    if (matchMedia("(max-width: 1000px)").matches) $("detail").scrollIntoView({ behavior: "smooth" });
+  });
+  $("rows").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr.row")) e.target.click(); });
+  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+    filter = b.dataset.f; document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderList();
+  }));
+  $("q").addEventListener("input", renderList);
+  $("lock").addEventListener("click", async () => {
+    const on = $("lock").getAttribute("aria-checked") !== "true";
+    try { await API.setLocked(on); $("lock").setAttribute("aria-checked", String(on)); toast(on ? "Vendor editing locked" : "Vendor editing open"); }
+    catch (err) { toast("Couldn't change the lock: " + err.message); }
+  });
+  const mergeCSV = (list) => ["company,contact_name,contact_email,booth,status,link"]
+    .concat(list.map((v) => [v.company, v.contact_name, v.contact_email, v.booth, LABEL[v.status], vendorLink(v)].map(csvCell).join(","))).join("\n");
+  $("copyAll").addEventListener("click", () => copy(mergeCSV(vendors), `Copied ${vendors.length} vendors. Paste into Excel for the mail merge.`));
+  $("copyRemind").addEventListener("click", () => { const l = vendors.filter((v) => v.status === "not_started"); copy(mergeCSV(l), `Copied ${l.length} vendors who haven't started`); });
+  $("importBtn").addEventListener("click", () => { $("importPanel").hidden = false; $("csv").focus(); });
+  $("importCancel").addEventListener("click", () => { $("importPanel").hidden = true; $("importMsg").hidden = true; });
+  $("importGo").addEventListener("click", async () => {
+    const msg = $("importMsg"), rows = parseCSV($("csv").value);
+    const show = (cls, t) => { msg.className = "banner " + cls; msg.textContent = t; msg.hidden = false; };
+    if (rows.length < 2) return show("bad", "Paste a header row and at least one vendor.");
+    const head = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
+    const ix = (n) => head.indexOf(n);
+    if (ix("company") < 0) return show("bad", "The header row needs a 'company' column.");
+    const existing = new Set(vendors.map((v) => v.company.trim().toLowerCase()));
+    const out = [], skipped = [];
+    for (const r of rows.slice(1)) {
+      const get = (n) => (ix(n) >= 0 ? (r[ix(n)] || "").trim() : "") || null;
+      const company = get("company"); if (!company) continue;
+      if (existing.has(company.toLowerCase())) { skipped.push(company); continue; }
+      existing.add(company.toLowerCase());
+      out.push({ company, contact_name: get("contact_name"), contact_email: get("contact_email"), booth: get("booth") });
+    }
+    if (!out.length) return show("bad", skipped.length ? "All of these are already in the list." : "No vendors found.");
+    try {
+      await API.insertVendors(out); await loadAll(); $("csv").value = "";
+      show("good", `Imported ${out.length}.` + (skipped.length ? ` Skipped ${skipped.length} already in the list: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? "…" : ""}` : ""));
+    } catch (err) { show("bad", "Import failed: " + err.message); }
+  });
+
+  async function signedIn() {
+    me = await API.currentAdmin();
+    if (!me || me.notAdmin) {
+      $("login").hidden = false; $("app").hidden = true; $("signout").hidden = !me;
+      if (me && me.notAdmin) { $("loginErr").hidden = false; $("loginErr").textContent = `${me.email} isn't on the admin list. Add them in the admins table.`; }
+      return;
+    }
+    $("login").hidden = true; $("app").hidden = false; $("signout").hidden = false;
+    await loadAll();
+  }
+  $("login").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("loginErr").hidden = true;
+    try { await API.signIn($("email").value.trim(), $("pw").value); await signedIn(); }
+    catch (err) { $("loginErr").hidden = false; $("loginErr").textContent = err.message; }
+  });
+  $("signout").addEventListener("click", async () => { await API.signOut(); location.reload(); });
+
+  signedIn();
+}
+</script>
+</body>
+</html>

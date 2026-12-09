@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Vendor Passport page · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Host+Grotesk:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
+  .preview { position: sticky; top: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 8px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .preview { position: static; order: -1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo.webp" alt="OMAG 50: Risk, Resilience, and the Road Ahead" width="120" height="93">
+    <div>
+      <div class="kicker">Vendor Passport</div>
+      <h1>Your booth card</h1>
+    </div>
+  </header>
+
+  <div id="loading" class="muted">Loading your page…</div>
+  <div id="invalid" class="banner bad" hidden>This link isn't valid. Check that you copied the whole link from the email, or contact OMAG.</div>
+
+  <div id="app" hidden>
+    <p class="muted" style="max-width: 62ch; margin: 0 0 20px">When an attendee scans your booth's QR code during the conference, they'll see this card on their phone. Fill it in, check the preview, and save. OMAG reviews each card before the event.</p>
+    <div id="status" aria-live="polite" style="margin-bottom: 18px"></div>
+
+    <div class="layout">
+      <form id="form" class="panel" novalidate>
+        <div class="field">
+          <span style="font-weight: 600; font-size: 15px">Company</span>
+          <div class="readonly" id="company"></div>
+          <span class="hint">From our sponsor list. Need it changed? Contact OMAG.</span>
+        </div>
+
+        <div class="field">
+          <label for="short_name">Name attendees will see</label>
+          <input id="short_name" name="short_name" type="text" maxlength="40" autocomplete="organization" required>
+          <span class="count" data-for="short_name"></span>
+          <span class="hint">Short version of your name, as it should appear on the booth sign and passport stamp.</span>
+          <span class="err" id="err-short_name"></span>
+        </div>
+
+        <div class="field">
+          <span style="font-weight: 600; font-size: 15px" id="logo-label">Logo</span>
+          <label class="drop" id="drop" for="logo">
+            <span class="thumb" id="thumb">Logo</span>
+            <span><strong>Choose a file</strong> or drop it here<br><span class="hint">PNG, JPG, WebP or SVG. A square version looks best.</span></span>
+          </label>
+          <input id="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="sr" aria-labelledby="logo-label">
+          <span class="err" id="err-logo"></span>
+        </div>
+
+        <div class="field">
+          <label for="blurb">What you offer</label>
+          <textarea id="blurb" name="blurb" maxlength="200" placeholder="One or two sentences about what you do for Oklahoma cities and towns."></textarea>
+          <span class="count" data-for="blurb"></span>
+          <span class="err" id="err-blurb"></span>
+        </div>
+
+        <div class="field">
+          <label for="website">Website</label>
+          <input id="website" name="website" type="url" inputmode="url" placeholder="https://" autocomplete="url">
+          <span class="hint">Opens in a new tab when an attendee taps "Visit their website".</span>
+          <span class="err" id="err-website"></span>
+        </div>
+
+        <div class="field">
+          <label for="category">Category</label>
+          <select id="category" name="category"><option value="">Choose one</option></select>
+          <span class="err" id="err-category"></span>
+        </div>
+
+        <div class="field">
+          <label for="lead_email">Where should leads go?</label>
+          <input id="lead_email" name="lead_email" type="email" autocomplete="email">
+          <span class="hint">Attendees who choose "Share my contact" at your booth are sent to this address. No one's details are shared without their OK.</span>
+          <span class="err" id="err-lead_email"></span>
+        </div>
+
+        <div class="actions">
+          <button class="btn gold" id="save" type="submit">Save my card</button>
+          <span class="muted" id="saved" aria-live="polite"></span>
+        </div>
+      </form>
+
+      <aside class="preview" aria-label="Preview">
+        <div class="kicker">What attendees see</div>
+        <div class="phone"><div id="card"></div></div>
+        <p class="muted" style="font-size: 12px; text-align: center; max-width: 300px; margin: 0">Vendor information is provided by the vendor. A listing is not an endorsement by OMAG.</p>
+      </aside>
+    </div>
+  </div>
+  <p class="demo" id="demo" hidden>Demo mode: sample data saved in this browser only. Try vendor.html?v=demo14</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/card.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const token = new URLSearchParams(location.search).get("v") || "";
+  const FIELDS = ["short_name", "blurb", "website", "category", "lead_email"];
+  let state = null, newLogo = null;
+
+  if (!API.LIVE) $("demo").hidden = false;
+  API.CATEGORIES.forEach((c) => { const o = document.createElement("option"); o.value = c; o.textContent = c; $("category").appendChild(o); });
+
+  const values = () => Object.fromEntries(FIELDS.map((k) => [k, $(k).value]));
+
+  function preview() {
+    VendorCard.renderCard($("card"), { ...state, ...values(), logo_data: newLogo || state.logo_data });
+    for (const k of ["short_name", "blurb"]) {
+      const n = $(k).value.trim().length, max = API.LIMITS[k], c = document.querySelector(`.count[data-for=${k}]`);
+      c.textContent = `${n} / ${max}`; c.classList.toggle("over", n > max);
+    }
+  }
+
+  function showErrors(e) {
+    for (const k of FIELDS) {
+      $("err-" + k).textContent = e[k] || "";
+      $(k).setAttribute("aria-invalid", e[k] ? "true" : "false");
+    }
+    const first = FIELDS.find((k) => e[k]);
+    if (first) $(first).focus();
+  }
+
+  function showStatus() {
+    const s = $("status");
+    const chip = (cls, dot, text) => `<span class="chip ${cls}"><span class="dot">${dot}</span>${text}</span>`;
+    if (state.locked) s.innerHTML = chip("slate", "", "Editing is closed for the event. Contact OMAG to make a change.");
+    else if (state.status === "approved") s.innerHTML = chip("", "✓", "Approved. This is what attendees will see. Saving a change sends it back for review.");
+    else if (state.status === "submitted") s.innerHTML = chip("", "…", "Saved. OMAG will review your card before the event.");
+    else s.innerHTML = chip("dim", "", "Not started yet");
+    $("form").querySelectorAll("input, textarea, select, button").forEach((x) => (x.disabled = state.locked));
+  }
+
+  function setThumb(src) {
+    const t = $("thumb"); t.textContent = "";
+    if (src) { const i = new Image(); i.src = src; i.alt = ""; t.appendChild(i); } else t.textContent = "Logo";
+  }
+
+  async function takeFile(file) {
+    $("err-logo").textContent = "";
+    try { newLogo = await VendorCard.resizeLogo(file); setThumb(newLogo); preview(); }
+    catch (err) { $("err-logo").textContent = err.message; }
+  }
+
+  async function start() {
+    if (!token) { $("loading").hidden = true; $("invalid").hidden = false; return; }
+    try { state = await API.vendorGet(token); } catch (e) { state = null; }
+    $("loading").hidden = true;
+    if (!state) { $("invalid").hidden = false; return; }
+    $("app").hidden = false;
+    $("company").textContent = state.company + (state.booth ? ` · Booth ${state.booth}` : "");
+    for (const k of FIELDS) $(k).value = state[k] || "";
+    if (!state.short_name) $("short_name").value = state.company.slice(0, API.LIMITS.short_name);
+    setThumb(state.logo_data);
+    showStatus(); preview();
+  }
+
+  $("form").addEventListener("input", preview);
+  $("form").addEventListener("change", preview);
+  $("logo").addEventListener("change", (e) => e.target.files[0] && takeFile(e.target.files[0]));
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => e.dataTransfer.files[0] && takeFile(e.dataTransfer.files[0]));
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = values(), errs = API.validate(f);
+    showErrors(errs);
+    if (Object.keys(errs).length) return;
+    $("save").disabled = true; $("saved").textContent = "Saving…";
+    try {
+      state = await API.vendorSubmit(token, { ...f, logo_data: newLogo });
+      newLogo = null;
+      $("saved").textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      showStatus(); preview();
+    } catch (err) {
+      $("saved").textContent = "";
+      $("status").innerHTML = "";
+      const b = document.createElement("div"); b.className = "banner bad"; b.textContent = "Couldn't save: " + err.message;
+      $("status").appendChild(b);
+    } finally { $("save").disabled = state && state.locked; }
+  });
+
+  start();
+}
+</script>
+</body>
+</html>
