@@ -179,6 +179,77 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
   100%{transform:translate(14px,32px) rotate(6deg);filter:drop-shadow(0 18px 22px rgba(0,0,0,.5))}}
 @keyframes tension{16%{transform:rotate(-.7deg) scaleY(1.008)}30%{transform:none}58%{transform:rotate(-1deg) scaleY(1.01)}68%{transform:none}}
 @keyframes shine{to{background-position:200% 0}}
+
+/* ---- glass controls ---- */
+.btn-dark,.ctl:not(.gold),.glass{color:var(--cream);background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.035));
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.08),0 10px 28px rgba(0,0,0,.35)}
+.btn-gold,.ctl.gold{position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.15),0 12px 30px rgba(212,176,106,.22)}
+.btn-gold::before,.ctl.gold::before{content:"";position:absolute;inset:0 0 50% 0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0));pointer-events:none}
+.btn,.ctl,.burger,.back{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.btn:active,.ctl:active,.burger:active,.back:active{transform:scale(.96)}
+.burger{width:44px;height:44px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:none}
+.burger i{display:block;width:16px;height:2px;border-radius:1px;background:var(--cream)}
+.back{height:40px;padding:0 16px 0 12px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;align-self:flex-start}
+
+/* ---- menu: the burger grows into a glass card (Glass Menu) ---- */
+.scrim{position:absolute;inset:0;z-index:8;background:rgba(5,7,11,.45);opacity:0;pointer-events:none;transition:opacity .4s}
+.scrim.on{opacity:1;pointer-events:auto}
+.menu{position:absolute;z-index:9;left:16px;right:16px;top:64px;border-radius:28px;padding:72px 0 14px;
+  background:linear-gradient(180deg,rgba(32,40,56,.78),rgba(18,23,34,.82));-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07),0 30px 70px rgba(0,0,0,.55);
+  clip-path:circle(22px at var(--bx,calc(100% - 22px)) var(--by,-30px));transition:clip-path .75s cubic-bezier(.65,0,.35,1)}
+.menu.open{clip-path:circle(150% at var(--bx,calc(100% - 22px)) var(--by,-30px))}
+.menu-close{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;background:rgba(239,230,210,.08)}
+.menu-close span{position:absolute;left:12px;top:21px;width:20px;height:2px;border-radius:1px;background:var(--cream);transform:scaleX(0);transition:transform .45s cubic-bezier(.65,0,.35,1) .35s}
+.menu.open .menu-close span:first-child{transform:rotate(45deg)}.menu.open .menu-close span:last-child{transform:rotate(-45deg)}
+.menu-kicker{position:absolute;top:28px;left:28px;font:500 11px var(--mono);letter-spacing:2px;color:var(--gold);text-transform:uppercase}
+.mi{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;height:74px;padding:0 28px 0 40px;
+  font:800 30px/1 var(--serif);letter-spacing:-.5px;color:rgba(239,230,210,.5);text-align:left;transition:color .35s;
+  opacity:0;transform:translateY(12px);filter:blur(6px)}
+.mi+.mi::before{content:"";position:absolute;left:28px;right:28px;top:0;border-top:1px dashed rgba(239,230,210,.18)}
+.mi.on{color:var(--cream)}
+.mi .mn{width:44px;text-align:center;font:400 12px var(--mono);color:var(--cream-55);position:relative}
+.mi .mn::after{content:"";position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;border:1.2px dashed rgba(239,230,210,.22)}
+.menu.open .mi{opacity:1;transform:none;filter:none;transition:color .35s,opacity .5s calc(.35s + var(--k)*70ms),transform .5s cubic-bezier(.22,1,.36,1) calc(.35s + var(--k)*70ms),filter .5s calc(.35s + var(--k)*70ms)}
+.mlens{position:absolute;right:28px;top:0;width:52px;height:52px;margin:-26px 0 0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 38%,#ecd197,#c49a50 70%,#a9803a);box-shadow:0 0 0 4px rgba(18,23,34,.9),0 0 0 5.5px rgba(212,176,106,.55);
+  display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s .7s}
+.menu.open .mlens{opacity:1}
+.matrix.mini{grid-template-columns:repeat(11,2.6px);grid-auto-rows:2.6px;gap:1.3px}
+.chip .ctext{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.mfil{position:absolute;left:20px;top:0;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px rgba(212,176,106,.7);opacity:0;transition:opacity .3s .8s}
+.menu.open .mfil{opacity:1}
+
+/* ---- slide to confirm (Delete Patterns) ---- */
+.slide{position:relative;height:60px;border-radius:30px;background:linear-gradient(180deg,#141416,#18181b);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),inset 0 0 0 1px rgba(255,255,255,.06);overflow:hidden;touch-action:none;user-select:none}
+.slide-fill{position:absolute;left:0;top:0;bottom:0;width:calc(var(--s,0)*(100% - 60px) + 60px);border-radius:30px;background:linear-gradient(90deg,rgba(185,141,69,.15),rgba(230,200,138,.85));opacity:calc(.25 + var(--s,0))}
+.slide-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:40px;font-weight:500;color:var(--cream-55);opacity:calc(1 - var(--s,0)*2.2)}
+.knob{position:absolute;left:4px;top:4px;width:52px;height:52px;border-radius:50%;transform:translateX(calc(var(--s,0)*(var(--w,300px) - 60px)));
+  background:linear-gradient(180deg,#fff,#e9e9ec);box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;cursor:grab}
+.slide.back .knob,.slide.back .slide-fill{transition:transform .5s cubic-bezier(.34,1.56,.64,1),width .5s cubic-bezier(.34,1.56,.64,1)}
+.slide.nudge .knob{animation:nudge .6s cubic-bezier(.34,1.56,.64,1)}
+@keyframes nudge{40%{transform:translateX(28px)}}
+.knob .ok{display:none}.slide.done .knob .go{display:none}.slide.done .knob .ok{display:block}
+
+/* ---- undo on the stamp chip (Delete Patterns) ---- */
+.chip .undo{margin-left:6px;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 8px;border-radius:15px;font-weight:600;font-size:13px}
+.chip .undo svg circle.t{stroke-dasharray:44;stroke-dashoffset:0;animation:count 4s linear forwards}
+@keyframes count{to{stroke-dashoffset:44}}
+
+/* ---- list screens ---- */
+.vrow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px dashed rgba(239,230,210,.12)}
+.vrow:first-child{border-top:0}
+.vrow .stamp{width:40px;height:40px;flex:none;border-radius:50%;border:2.5px solid var(--gold);background:var(--cream);color:var(--gold-ink);display:flex;align-items:center;justify-content:center;font:800 14px var(--serif)}
+.vrow b{display:block;font-weight:600}.vrow span{font:12px var(--mono);color:var(--cream-55)}
+.rule{display:flex;gap:16px;padding:16px 0;border-top:1px dashed rgba(239,230,210,.12)}
+.rule:first-child{border-top:0}
+.rule .n{font:400 12px var(--mono);color:var(--gold);padding-top:3px}
+.rule p{font-size:16px;line-height:1.45;color:rgba(239,230,210,.85)}
+
+/* placeholders the committee still has to confirm: plainly not buttons */
+.ph{font-style:italic;font-weight:400;color:var(--cream-55);border-bottom:1px dashed rgba(239,230,210,.35);cursor:help}
+.win .ph{color:inherit;opacity:.75;border-color:currentColor}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -226,13 +297,20 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     </div>
     <p style="font-size:13px;line-height:1.5;color:var(--cream-55)">This comes from your conference registration. Something wrong? The help desk can fix it.</p>
     <div class="spacer"></div>
-    <button class="btn btn-gold" data-act="activate">Yes, that's me</button>
+    <div class="slide" id="slide">
+      <div class="slide-fill"></div>
+      <span class="slide-label">Slide to confirm</span>
+      <button class="knob" id="knob" aria-label="Yes, that's me">
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#151517" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <svg class="ok" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b98d45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      </button>
+    </div>
     <button class="btn btn-dark" data-go="scan">No, scan again</button>
   </section>
 
   <!-- 3. Passport -->
   <section class="screen" id="s-passport" aria-labelledby="h-pass">
-    <div class="top"><span data-f="who"></span><span class="dim day">Day 1</span></div>
+    <div class="top" style="align-items:center"><span data-f="who"></span><span style="display:flex;align-items:center;gap:12px"><span class="dim day">Day 1</span><button class="burger glass" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button></span></div>
     <h1 id="h-pass" class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your vendor passport</h1>
     <div class="counter">
       <div class="lens" role="img" id="lens"><div class="matrix" id="matrix"></div></div>
@@ -249,7 +327,7 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     </section>
     <div class="card">
       <span class="label" style="color:var(--gold)">Today's drawing</span>
-      <span style="font-size:15px;line-height:1.45;color:rgba(239,230,210,.85)">Reach 8 booths by [CUTOFF TIME]. Drawing at [DRAWING TIME] on the main stage.</span>
+      <span style="font-size:15px;line-height:1.45;color:rgba(239,230,210,.85)">Reach 8 booths by <span class="ph" title="Placeholder: the committee still has to confirm this">cutoff time</span>. Drawing at <span class="ph" title="Placeholder: the committee still has to confirm this">drawing time</span> on the main stage.</span>
     </div>
     <div class="spacer"></div>
     <p style="font-size:13px;color:var(--cream-55);text-align:center">Scan the QR at any booth to add a stamp</p>
@@ -263,9 +341,9 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     <div class="ticket tear" id="goldTicket" style="text-align:left">
       <div class="main" style="gap:10px">
         <span class="bite" aria-hidden="true"></span>
-        <div class="row"><span>Drawing</span><span>[DRAWING TIME], main stage</span></div>
+        <div class="row"><span>Drawing</span><span><span class="ph" title="Placeholder: the committee still has to confirm this">drawing time</span>, main stage</span></div>
         <div class="row"><span>Entries today</span><span>1</span></div>
-        <div class="row"><span>Must be present</span><span>[CONFIRM]</span></div>
+        <div class="row"><span>Must be present</span><span><span class="ph" title="Placeholder: the committee still has to confirm this">TBD</span></span></div>
       </div>
       <div class="perf"></div>
       <div class="stub gold"><span class="bite" aria-hidden="true"></span><div style="display:flex;flex-direction:column;gap:4px">
@@ -278,6 +356,47 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     <div class="spacer"></div>
     <button class="link" data-go="passport" style="color:var(--gold-1)">View today's stamps</button>
   </section>
+  <!-- 5. Booths visited -->
+  <section class="screen" id="s-visited" aria-labelledby="h-visited">
+    <button class="back glass" data-go="passport">‹ Passport</button>
+    <h1 id="h-visited">Booths visited</h1>
+    <p class="body" id="visitedNote"></p>
+    <div id="visitedList"></div>
+  </section>
+
+  <!-- 6. How it works -->
+  <section class="screen" id="s-rules" aria-labelledby="h-rules">
+    <button class="back glass" data-go="passport">‹ Passport</button>
+    <h1 id="h-rules">How it works</h1>
+    <div>
+      <div class="rule"><span class="n">01</span><p>Scan the QR code at any vendor booth with your phone camera. No app needed.</p></div>
+      <div class="rule"><span class="n">02</span><p>Visit 8 different booths in one day to earn a Golden Passport and one entry in that day's drawing.</p></div>
+      <div class="rule"><span class="n">03</span><p>Your passport starts over each morning, so you can enter every day of the conference.</p></div>
+      <div class="rule"><span class="n">04</span><p>Drawings are at <span class="ph" title="Placeholder: the committee still has to confirm this">drawing time</span> on the main stage. Must be present to win: <span class="ph" title="Placeholder: the committee still has to confirm this">TBD</span>.</p></div>
+    </div>
+  </section>
+
+  <!-- 7. Help desk -->
+  <section class="screen" id="s-help" aria-labelledby="h-help">
+    <button class="back glass" data-go="passport">‹ Passport</button>
+    <h1 id="h-help">Help desk</h1>
+    <p class="body">Stop by the registration desk. We can look you up, fix your name or municipality, or add a visit if a booth scan didn't work.</p>
+    <div class="card"><span class="label">Your registration number</span><span class="mono" style="font-size:28px;letter-spacing:3px;color:var(--gold-1)" data-f="regnum"></span><span style="font-size:13px;color:var(--cream-55)">Show this at the desk.</span></div>
+  </section>
+
+  <div class="scrim" id="scrim"></div>
+  <nav class="menu" id="menu" aria-label="Passport menu" inert>
+    <span class="menu-kicker">OMAG 50 · Passport</span>
+    <button class="menu-close" id="menuClose" aria-label="Close menu"><span></span><span></span></button>
+    <div id="menuItems">
+      <button class="mi" data-mi="passport" style="--k:0">Passport<span class="mn">01</span></button>
+      <button class="mi" data-mi="visited" style="--k:1">Booths visited<span class="mn">02</span></button>
+      <button class="mi" data-mi="rules" style="--k:2">How it works<span class="mn">03</span></button>
+      <button class="mi" data-mi="help" style="--k:3">Help desk<span class="mn">04</span></button>
+    </div>
+    <div class="mlens" id="mlens" aria-hidden="true"><div class="matrix mini" id="mlensDigits"></div></div>
+    <span class="mfil" id="mfil" aria-hidden="true"></span>
+  </nav>
 </main>
 
 <!-- ================= SIDE: demo + big screen ================= -->
@@ -310,7 +429,7 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
               <span class="wn" id="wn">—</span>
               <span class="wm" id="wm"></span>
             </div>
-            <div class="stub"><span id="prize">[PRIZE NAME] · donated by [VENDOR]</span><span class="mono" style="color:var(--cream-55)" id="wreg"></span></div>
+            <div class="stub"><span id="prize"><span class="ph" title="Placeholder: the committee still has to confirm this">Prize name</span> · donated by <span class="ph" title="Placeholder: the committee still has to confirm this">vendor</span></span><span class="mono" style="color:var(--cream-55)" id="wreg"></span></div>
           </div>
           <span class="altlbl">ALTERNATES, IN ORDER</span>
           <div class="alts" id="alts"></div>
@@ -368,6 +487,14 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     const g = FONT[ch] || FONT["0"];
     [...el.children].forEach((d, i) => { d.style.setProperty("--d", i); d.classList.toggle("on", g[Math.floor(i / 5)][i % 5] === "1"); });
   }
+  function matrixStr(el, str) {      // "02" as a 5x7 dot matrix with one blank column between digits
+    const cols = str.length * 6 - 1;
+    if (el.children.length !== cols * 7) { el.innerHTML = ""; for (let i = 0; i < cols * 7; i++) el.appendChild(document.createElement("i")); }
+    [...el.children].forEach((d, i) => {
+      const r = Math.floor(i / cols), c = i % cols, ch = str[Math.floor(c / 6)], cc = c % 6;
+      d.style.setProperty("--d", c); d.classList.toggle("on", cc < 5 && FONT[ch][r][cc] === "1");
+    });
+  }
   function code(el, seed) {
     el.innerHTML = ""; let s = seed;
     const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -400,8 +527,13 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     $("#togo").textContent = n >= GOAL ? "You're in today's drawing" : `${GOAL - n} to go for today's drawing`;
     if (bump) { const l = $("#lens"); l.classList.remove("bump"); void l.offsetWidth; l.classList.add("bump"); }
   }
-  function chip(text, warn) {
-    $("#chipHost").innerHTML = `<div class="chip pop${warn ? " warn" : ""}"><span class="dot">${check}</span>${text}</div>`;
+  let undoTimer = 0, goldTimer = 0;
+  function chip(text, warn, undo) {
+    clearTimeout(undoTimer);
+    $("#chipHost").innerHTML = `<div class="chip pop${warn ? " warn" : ""}"><span class="dot">${check}</span><span class="ctext"></span>${undo
+      ? `<button class="undo glass" data-act="undo" aria-label="Undo this stamp"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="rgba(239,230,210,.18)" stroke-width="2"/><circle class="t" cx="9" cy="9" r="7" fill="none" stroke="#e6c88a" stroke-width="2" transform="rotate(-90 9 9)"/></svg>Undo</button>` : ""}</div>`;
+    $("#chipHost .ctext").textContent = text;
+    if (undo) undoTimer = setTimeout(() => { const u = $("#chipHost .undo"); if (u) u.remove(); }, 4000);
   }
   function renderAll() {
     $$("[data-f=name]").forEach(e => e.textContent = ME.name);
@@ -410,6 +542,7 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     $$("[data-f=reg]").forEach(e => e.textContent = "REG No. " + ME.reg);
     $$("[data-f=who]").forEach(e => e.textContent = `${ME.name} · ${ME.muni}`);
     $$("[data-f=who2]").forEach(e => e.textContent = `${ME.name} · ${ME.muni}`);
+    $$("[data-f=regnum]").forEach(e => e.textContent = ME.reg);
     $$(".day").forEach(e => e.textContent = "Day " + S.day);
     $$(".dayU").forEach(e => e.textContent = "DAY " + S.day);
     $$(".dayT").forEach(e => e.textContent = "Day " + S.day);
@@ -427,6 +560,7 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
       if (on && !s.classList.contains("on")) [...s.children].forEach((c, i) => c.style.setProperty("--i", i));
       s.classList.toggle("on", on);
     });
+    if (name === "visited") renderVisited();
     if (name === "golden") {           // tear the entry stub off along its perforation
       const t = $("#goldTicket"); t.classList.remove("go"); void t.offsetWidth;
       setTimeout(() => t.classList.add("go"), 650);
@@ -469,10 +603,10 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     }
     S.stamps.push(booth); save();
     const idx = S.stamps.length - 1;
-    show("passport"); renderGrid(idx); renderCounter(true); chip(`${vend(booth).name} stamped`); flyStamp(idx);
+    show("passport"); renderGrid(idx); renderCounter(true); chip(`${vend(booth).name} stamped`, false, true); flyStamp(idx);
     $("#eligCount").textContent = pool().length;
     log(`${vend(booth).name} stamped (${Math.min(S.stamps.length, GOAL)} of ${GOAL}).`);
-    if (S.stamps.length === GOAL) setTimeout(() => { show("golden"); log("8 of 8: Golden Passport. In today's drawing."); }, 1300);
+    if (S.stamps.length === GOAL) goldTimer = setTimeout(() => { show("golden"); log("8 of 8: Golden Passport. In today's drawing."); }, 1800);
   }
 
   /* ---------- drawing ---------- */
@@ -495,7 +629,7 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
       $("#wn").textContent = p.name; $("#wm").textContent = p.muni;
       if (t < ticks) { delay *= 1.1; setTimeout(spin, delay); return; }
       $("#wn").textContent = win.name; $("#wm").textContent = win.muni; $("#wreg").textContent = "No. " + win.reg;
-      $("#wl").textContent = "PRIZE 1 OF [TOTAL] · WINNER";
+      $("#wl").textContent = "PRIZE 1 · WINNER";
       $$(".alt").forEach((el, i) => setTimeout(() => el.classList.add("in"), 300 + i * 250));
       log(win.me ? "Jane Smith won! (her passport would show it too)" : `Winner: ${win.name}, ${win.muni}.`);
       drawing = false;
@@ -503,16 +637,110 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
     spin();
   }
 
+
+  /* ---------- booths visited ---------- */
+  function activate() {
+    S.active = true; S.stamps = [S.firstBooth]; save();
+    show("passport"); renderGrid(0); renderCounter(true); chip(`${vend(S.firstBooth).name} stamped`); setTimeout(() => flyStamp(0), 200);
+    log(`Passport active for ${ME.name}. ${vend(S.firstBooth).name} stamp saved.`);
+  }
+  function renderVisited() {
+    const L = $("#visitedList"); L.innerHTML = "";
+    $("#visitedNote").textContent = S.stamps.length ? `${S.stamps.length} today, newest first.` : "No booths yet today. Scan the QR at any booth to start.";
+    S.stamps.slice().reverse().forEach((b) => {
+      const v = vend(b), r = document.createElement("div"); r.className = "vrow";
+      r.innerHTML = '<span class="stamp"></span><div><b></b><span class="bn"></span></div>';
+      r.querySelector(".stamp").textContent = v.ini; r.querySelector("b").textContent = v.name; r.querySelector(".bn").textContent = "BOOTH " + b;
+      L.appendChild(r);
+    });
+  }
+
+  /* ---------- menu: burger -> glass card, ink-gold lens glides on a spring ---------- */
+  const MENU = ["passport", "visited", "rules", "help"];
+  const lens = { y: 0, v: 0, target: 0, raf: 0 };
+  let menuSel = 0;
+  const rowMid = (k) => { const b = $$("#menuItems .mi")[k]; return b.offsetTop + b.offsetHeight / 2; };
+  function lensTo(k, jump) {
+    menuSel = k;
+    $$("#menuItems .mi").forEach((b, i) => { b.classList.toggle("on", i === k); b.toggleAttribute("aria-current", i === k); });
+    matrixStr($("#mlensDigits"), "0" + (k + 1));
+    lens.target = rowMid(k);
+    if (jump || matchMedia("(prefers-reduced-motion: reduce)").matches) { lens.y = lens.target; lens.v = 0; paintLens(); return; }
+    if (!lens.raf) { let last = performance.now();
+      const step = (now) => {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        lens.v += (150 * (lens.target - lens.y) - 23 * lens.v) * dt; lens.y += lens.v * dt;   // spring k 150, damping 23
+        paintLens();
+        if (Math.abs(lens.v) < 2 && Math.abs(lens.target - lens.y) < 0.3) { lens.y = lens.target; lens.v = 0; paintLens(); lens.raf = 0; return; }
+        lens.raf = requestAnimationFrame(step);
+      };
+      lens.raf = requestAnimationFrame(step); }
+  }
+  function paintLens() {
+    const sp = Math.abs(lens.v), shrink = 1 - Math.min(0.12, sp * 0.00025), st = Math.min(0.1, sp * 0.0018);
+    $("#mlens").style.transform = `translateY(${lens.y}px) scale(${shrink * (1 - st * 0.6)}, ${shrink * (1 + st)})`;
+    $("#mfil").style.transform = `translateY(${lens.y}px)`;
+  }
+  function openMenu() {
+    const P = $(".phone").getBoundingClientRect(), B = $("#burger").getBoundingClientRect(), M = $("#menu");
+    M.style.setProperty("--bx", (B.left + B.width / 2 - P.left - 16) + "px");
+    M.style.setProperty("--by", (B.top + B.height / 2 - P.top - 64) + "px");
+    M.inert = false; M.classList.add("open"); $("#scrim").classList.add("on");
+    $("#burger").setAttribute("aria-expanded", "true");
+    const cur = Math.max(0, MENU.indexOf(S.screen));
+    lensTo(cur, true);
+    setTimeout(() => $$("#menuItems .mi")[cur].focus({ preventScroll: true }), 400);
+  }
+  function closeMenu() {
+    const M = $("#menu"); if (!M.classList.contains("open")) return;
+    M.classList.remove("open"); $("#scrim").classList.remove("on"); M.inert = true;
+    $("#burger").setAttribute("aria-expanded", "false");
+  }
+  $("#burger").addEventListener("click", openMenu);
+  $("#menuClose").addEventListener("click", closeMenu);
+  $("#scrim").addEventListener("click", closeMenu);
+  addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+  $$("#menuItems .mi").forEach((b, k) => b.addEventListener("click", () => {
+    lensTo(k);
+    setTimeout(() => { closeMenu(); show(MENU[k]); }, 520);
+  }));
+
+  /* ---------- slide to confirm ---------- */
+  (() => {
+    const el = $("#slide"), knob = $("#knob");
+    let drag = null, s = 0;
+    const set = (v) => { s = Math.max(0, Math.min(1, v)); el.style.setProperty("--s", s); };
+    const width = () => { const w = el.clientWidth; el.style.setProperty("--w", w + "px"); return w - 60; };
+    const done = () => {
+      el.classList.remove("back"); set(1); el.classList.add("done");
+      try { navigator.vibrate && navigator.vibrate(20); } catch (e) {}
+      setTimeout(() => { activate(); el.classList.remove("done"); set(0); }, 450);
+    };
+    knob.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, w: width(), moved: false }; el.classList.remove("back"); knob.setPointerCapture(e.pointerId); });
+    knob.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; set(dx / drag.w); });
+    const up = () => {
+      if (!drag) return; const moved = drag.moved; drag = null;
+      if (s > 0.85) return done();
+      el.classList.add("back"); set(0);
+      if (!moved) { el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge"); }
+    };
+    knob.addEventListener("pointerup", up); knob.addEventListener("pointercancel", up);
+    knob.addEventListener("click", (e) => { if (e.detail === 0) done(); });   // keyboard: Enter or Space confirms
+    addEventListener("resize", width); width();
+  })();
+
   /* ---------- wiring ---------- */
   document.addEventListener("click", (e) => {
     const go = e.target.closest("[data-go]"), act = e.target.closest("[data-act]");
     if (go) { show(go.dataset.go); return; }
     if (!act) return;
     const a = act.dataset.act;
-    if (a === "activate") {
-      S.active = true; S.stamps = [S.firstBooth]; save();
-      show("passport"); renderGrid(0); renderCounter(true); chip(`${vend(S.firstBooth).name} stamped`); setTimeout(() => flyStamp(0), 200);
-      log(`Passport active for ${ME.name}. Booth ${S.firstBooth} stamp saved.`);
+    if (a === "undo") {
+      clearTimeout(undoTimer); clearTimeout(goldTimer);
+      const b = S.stamps.pop(); save();
+      renderGrid(-1); renderCounter(true); chip(`${vend(b).name} stamp removed`, true);
+      if (S.screen === "golden") show("passport");
+      log(`Undo: ${vend(b).name} removed (${S.stamps.length} of ${GOAL}).`);
     }
     if (a === "manual") { log("Fallback: help desk looks up the attendee by email + last name."); show("confirm"); }
     if (a === "scan-new") {
@@ -524,6 +752,7 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
       S.day = S.day >= 3 ? 1 : S.day + 1; S.stamps = []; S.lastBooth = null; save(); renderAll();
       if (S.active) show("passport"); log(`Day ${S.day}: passport reset to 0 of 8. Yesterday's entries stay in yesterday's drawing.`);
     }
+    if (a === "reset" || a === "next-day") closeMenu();
     if (a === "reset") { S = fresh(); save(); renderAll(); $("#wn").textContent = "—"; $("#wm").textContent = ""; $("#alts").innerHTML = ""; $("#wl").textContent = "READY TO DRAW"; log("Reset. An attendee scans their first booth QR."); }
     if (a === "draw") draw();
   });
