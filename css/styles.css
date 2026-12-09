@@ -1,0 +1,79 @@
+/* OMAG 50 · Vendor Passport — shared styles (navy asphalt, gold, cream) */
+:root {
+  --page: #0a0d13; --card-1: #171d29; --card-2: #121722; --raised-1: #1a2130; --raised-2: #141a25;
+  --gold-1: #e6c88a; --gold-2: #b98d45; --gold: #d4b06a; --gold-ink: #1a1408;
+  --chip-1: #2a2418; --chip-2: #1f1b12; --slate: #8593a8; --bad: #ff8a7a;
+  --cream: #efe6d2; --c80: rgba(239,230,210,.8); --c60: rgba(239,230,210,.62); --c45: rgba(239,230,210,.45);
+  --rim: inset 0 1px 0 rgba(255,255,255,.08);
+  --serif: "Playfair Display", Georgia, serif; --sans: "Host Grotesk", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--page); }
+body { margin: 0; color: var(--cream); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased;
+  background: radial-gradient(60% 40% at 50% 0%, rgba(212,176,106,.12), rgba(212,176,106,0) 70%), var(--page); min-height: 100vh; }
+a { color: var(--gold-1); }
+h1 { font: 800 clamp(30px, 5vw, 44px)/1.06 var(--serif); letter-spacing: -.5px; margin: 0; text-wrap: balance; }
+h2 { font: 700 22px/1.2 var(--serif); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 28px max(4vw, 16px) 64px; }
+.brand { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.brand img { width: 120px; height: auto; }
+.kicker { font: 500 12px/1.4 var(--mono); letter-spacing: 2px; text-transform: uppercase; color: var(--gold); }
+.muted { color: var(--c60); }
+.panel { border-radius: 24px; background: linear-gradient(180deg, var(--card-1), var(--card-2)); box-shadow: var(--rim), 0 0 0 1px rgba(255,255,255,.04); padding: 22px; }
+
+/* form */
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.field label { font-weight: 600; font-size: 15px; }
+.field .hint { font-size: 13px; color: var(--c60); }
+.field .err { font-size: 13px; color: var(--bad); min-height: 0; }
+.field .count { font: 12px var(--mono); color: var(--c45); align-self: flex-end; }
+.field .count.over { color: var(--bad); }
+input[type=text], input[type=email], input[type=url], input[type=password], select, textarea {
+  font: 16px/1.4 var(--sans); color: var(--cream); background: #0e131c; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 14px; padding: 12px 14px; width: 100%; }
+textarea { min-height: 96px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
+[aria-invalid=true] { border-color: var(--bad); }
+.readonly { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-weight: 500; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px;
+  border-radius: 24px; border: 0; font: 600 16px var(--sans); cursor: pointer; text-decoration: none; color: var(--cream);
+  background: linear-gradient(180deg, #1f2633, #181e29); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.btn.gold { background: linear-gradient(180deg, var(--gold-1), var(--gold-2)); color: var(--gold-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
+.btn.small { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.drop { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; border: 1.5px dashed rgba(212,176,106,.45); cursor: pointer; }
+.drop.over { background: rgba(212,176,106,.08); }
+.drop .thumb { width: 64px; height: 64px; border-radius: 14px; background: var(--cream); display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; color: var(--gold-ink); font-size: 11px; font-weight: 600; }
+.drop .thumb img { width: 100%; height: 100%; object-fit: contain; }
+
+/* status chip (the passport's chip) */
+.chip { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 18px 6px 8px; border-radius: 20px;
+  background: linear-gradient(180deg, var(--chip-1), var(--chip-2)); box-shadow: inset 0 1px 0 rgba(230,200,138,.3); font-size: 14px; font-weight: 500; }
+.chip .dot { width: 26px; height: 26px; border-radius: 50%; background: var(--gold); flex: none; display: flex; align-items: center; justify-content: center; color: var(--gold-ink); font-weight: 700; }
+.chip.slate .dot { background: var(--slate); }
+.chip.dim { background: linear-gradient(180deg, #1f2633, #181e29); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.chip.dim .dot { background: transparent; border: 1.5px dashed rgba(239,230,210,.4); }
+
+/* the attendee card preview */
+.phone { width: 340px; max-width: 100%; border-radius: 34px; padding: 18px; background: var(--page); box-shadow: 0 0 0 8px #141821, 0 24px 60px rgba(0,0,0,.5); }
+.vcard { border-radius: 26px; background: linear-gradient(180deg, var(--raised-1), var(--raised-2)); box-shadow: var(--rim); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.vcard-head { display: flex; align-items: center; gap: 14px; }
+.vcard-logo { width: 60px; height: 60px; flex: none; border-radius: 14px; background: var(--cream); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--gold-ink); font-size: 11px; font-weight: 600; }
+.vcard-logo img { width: 100%; height: 100%; object-fit: contain; }
+.vcard-name { margin: 0; font: 800 24px/1.08 var(--serif); overflow-wrap: anywhere; }
+.vcard-meta { font: 11px/1.4 var(--mono); letter-spacing: 1.5px; color: var(--c60); }
+.vcard-blurb { margin: 0; font-size: 15px; line-height: 1.5; color: var(--c80); overflow-wrap: anywhere; }
+.vcard-link { display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 23px; background: linear-gradient(180deg, #1f2633, #181e29); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); color: var(--cream); text-decoration: none; font-weight: 500; font-size: 15px; }
+.vcard-link.off { opacity: .45; }
+
+.banner { border-radius: 16px; padding: 12px 16px; font-size: 15px; margin-bottom: 16px; }
+.banner.info { background: rgba(133,147,168,.14); }
+.banner.bad { background: rgba(255,138,122,.12); color: #ffd3cc; }
+.banner.good { background: rgba(212,176,106,.14); }
+.demo { font: 12px var(--mono); color: var(--c45); margin-top: 24px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
