@@ -247,6 +247,33 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
 .rule .n{font:400 12px var(--mono);color:var(--gold);padding-top:3px}
 .rule p{font-size:16px;line-height:1.45;color:rgba(239,230,210,.85)}
 
+
+/* ---- ambient light + frosted glass surfaces ---- */
+.ambient{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.ambient span{position:absolute;border-radius:50%;filter:blur(64px);opacity:.5;animation:drift var(--t,24s) ease-in-out infinite alternate}
+.ambient .a1{width:280px;height:230px;left:-70px;top:-50px;background:#c99a4c;--dx:40px;--dy:50px}
+.ambient .a2{width:250px;height:250px;right:-90px;top:300px;background:#46587a;--dx:-50px;--dy:-30px;--t:28s}
+.ambient .a3{width:230px;height:210px;left:20px;bottom:-70px;background:#8c6a33;opacity:.4;--dx:50px;--dy:-40px;--t:32s}
+@keyframes drift{to{transform:translate(var(--dx),var(--dy)) scale(1.12)}}
+.screen{z-index:1}
+.finder,.ticket .main,.ticket .stub,.slot,.card{
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.028));
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.06)}
+.ticket .stub.gold,.chip{
+  background:linear-gradient(180deg,rgba(212,176,106,.24),rgba(212,176,106,.1));
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,240,210,.3),inset 0 0 0 1px rgba(212,176,106,.18)}
+.slot.landed{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(212,176,106,.45)}
+/* tickets: notches cut with a mask (works on glass), perforation as a fine dashed line */
+.ticket{filter:none}
+.ticket .perf,.ticket.tear .bite{display:none}
+.ticket .main{-webkit-mask:radial-gradient(circle 12px at 0 100%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 100%,#0000 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 12px at 0 100%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 100%,#0000 98%,#000) right/51% 100% no-repeat}
+.ticket .stub,.ticket.tear .stub{border-top:1.5px dashed rgba(239,230,210,.24);
+  -webkit-mask:radial-gradient(circle 12px at 0 0,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 0,#0000 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 12px at 0 0,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 0,#0000 98%,#000) right/51% 100% no-repeat}
+
 /* placeholders the committee still has to confirm: plainly not buttons */
 .ph{font-style:italic;font-weight:400;color:var(--cream-55);border-bottom:1px dashed rgba(239,230,210,.35);cursor:help}
 .win .ph{color:inherit;opacity:.75;border-color:currentColor}
@@ -258,6 +285,7 @@ p.body{font-size:15px;line-height:1.5;color:var(--cream-70)}
 
 <!-- ================= PHONE ================= -->
 <main class="phone" aria-label="Attendee passport">
+  <div class="ambient" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
 
   <!-- 1. Scan your badge -->
   <section class="screen" id="s-scan" aria-labelledby="h-scan">
