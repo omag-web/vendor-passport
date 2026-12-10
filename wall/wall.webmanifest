@@ -1,0 +1,11 @@
+{
+  "name": "OMAG 50 Wall",
+  "short_name": "OMAG 50 Wall",
+  "start_url": "./wall.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1b2a40",
+  "theme_color": "#1b2a40",
+  "icons": [{ "src": "images/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+}
