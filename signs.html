@@ -72,6 +72,7 @@
       <span class="muted" id="count"></span>
       <button class="btn gold small" id="print">Print signs</button>
     </div>
+    <div class="banner noprint" id="qrTarget" style="margin: -6px 0 18px"></div>
     <p class="muted noprint" style="margin: -8px 0 22px; max-width: 72ch">Each page is one table tent: print on heavy letter paper (110 lb cardstock), fold along the dashed line, and both sides read upright. The QR code and the six-letter code never change, so signs can be printed any time after a vendor is approved. Test-scan one before printing them all.</p>
     <div class="pages" id="pages"></div>
     <p class="muted noprint" id="empty" hidden>No vendors match. Signs print for approved vendors; switch to “All vendors” to preview the rest.</p>
@@ -165,6 +166,9 @@
     vendors = await API.listVendors();
     if (only) $("which").value = "all";
     $("loading").hidden = true; $("app").hidden = false;
+    const t = $("qrTarget"); t.textContent = "";
+    t.append("QR codes open ", Object.assign(document.createElement("b"), { textContent: base.replace(/^https:\/\//, "") }),
+      cfg.PASSPORT_URL ? ". Set in config.js (PASSPORT_URL): make sure it's the final address before printing." : ". This is the current site because PASSPORT_URL in config.js is empty. Set it before printing.");
     render();
   })();
   $("which").addEventListener("change", render);
