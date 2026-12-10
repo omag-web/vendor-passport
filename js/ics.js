@@ -27,7 +27,10 @@
     const about = [s.speakers ? "Speakers: " + s.speakers : null, s.description].filter(Boolean).join("\n\n");
     return ["BEGIN:VEVENT", `UID:${s.id}@omag50`, `DTSTAMP:${stamp()}`,
       `DTSTART;TZID=America/Chicago:${local(s.day, s.starts)}`, `DTEND;TZID=America/Chicago:${local(s.day, s.ends)}`,
-      `SUMMARY:${esc(s.title)}`, `LOCATION:${esc(where)}`, about ? `DESCRIPTION:${esc(about)}` : null, "END:VEVENT"].filter(Boolean);
+      `SUMMARY:${esc(s.title)}`, `LOCATION:${esc(where)}`, about ? `DESCRIPTION:${esc(about)}` : null,
+      // optional alerts: [{ before: minutes, text }]
+      ...(s.alarms || []).flatMap((a) => ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(a.text || s.title)}`, `TRIGGER:-PT${Math.max(0, Math.round(a.before))}M`, "END:VALARM"]),
+      "END:VEVENT"].filter(Boolean);
   }
 
   function build(sessions, name) {
