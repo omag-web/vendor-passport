@@ -9,6 +9,13 @@ The digital vendor passport and daily raffles for OMAG's 50th anniversary confer
 - `sessions.html` (admin): the schedule. Edit, add, duplicate, delete, show or hide items, and import sessions
   from a spreadsheet. A breakout block ("Breakout 1") disappears from the app once sessions starting at the same
   time are added. The program was filled from the OMAG 50 Conference Working Plan (`js/agenda-seed.js`).
+- `helpdesk.html` (admin): registration and help desk. Find an attendee and show their passport QR to scan, add
+  walk-ins, move a passport to a new phone, see today's stamps and add a visit the vendor confirms.
+- `vote.html` + `ballot.html` (admin): the Innovation Challenge ballot. One vote per eligible attendee (the same
+  "can't win" flag as the drawing excludes staff and vendors), only while staff have voting open, with an
+  optional timer. Staff enter finalists, open and close voting, watch results (numbers can be hidden), show the
+  voting QR full screen, enter paper ballots by registration number, and clear practice votes. The app shows a
+  "Voting is open" banner to anyone who hasn't voted.
 - `staff.html`: the staff starting page.
 - `vendor.html?v=<token>`: the vendor's private page. They fill in their card (with a live preview), and during
   the event the same page shows their visit counts and the attendees who shared their contact.

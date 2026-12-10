@@ -113,6 +113,10 @@
   .install { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; margin-bottom: 14px; }
   .install img { width: 36px; height: 36px; border-radius: 9px; flex: none; }
   .install .x { margin-left: auto; border: 0; background: none; font-size: 20px; color: var(--ink-3); cursor: pointer; width: 32px; height: 32px; border-radius: 16px; }
+  .votebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 14px 18px; border-radius: 20px;
+    background: var(--navy); color: #fff; text-decoration: none; box-shadow: 0 0 0 1px rgba(217,191,140,.4); }
+  .votebar b { display: block; font: 400 22px/1.1 var(--serif); color: var(--gold-hi); }
+  .votebar span:first-child { font-size: 14px; color: rgba(255,255,255,.8); }
   .offline { font-size: 12px; color: var(--ink-2); background: #fbf7ee; border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; }
 </style>
 </head>
@@ -129,6 +133,7 @@
     <button class="btn small" id="installBtn" hidden>Install</button>
     <button class="x" id="installX" aria-label="Dismiss">×</button>
   </div>
+  <a class="votebar" id="votebar" href="vote.html" hidden><span><b>Voting is open</b>Pick the Innovation Challenge winner</span><span aria-hidden="true">→</span></a>
   <div class="offline" id="offline" hidden>No connection. Showing the copy saved on this phone.</div>
 
   <!-- ===== Schedule ===== -->
@@ -424,7 +429,16 @@
       if (c) { sessions = c.sessions; vendors = c.vendors; $("offline").hidden = false; }
     }
     renderSchedule(); renderVendors();
+    checkVote(); setInterval(() => { if (!document.hidden) checkVote(); }, 30000);
   })();
+  // the voting banner shows only while the ballot is open and this phone's passport hasn't voted
+  async function checkVote() {
+    let pass = null; try { pass = localStorage.getItem(PASS); } catch (e) {}
+    try {
+      const b = await API.ballotGet(pass);
+      $("votebar").hidden = !(b.state === "open" && !(b.voter && (b.voter.voted_for || !b.voter.eligible)));
+    } catch (e) { $("votebar").hidden = true; }
+  }
   $("vq").addEventListener("input", renderVendors);
 }
 </script>

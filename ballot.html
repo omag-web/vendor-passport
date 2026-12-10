@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballot · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1280px; }
+  .grow { flex: 1 1 auto; }
+  .main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 1000px) { .main { grid-template-columns: minmax(0, 1fr); } }
+  .stack { display: flex; flex-direction: column; gap: 20px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .state { display: inline-flex; align-items: center; gap: 10px; font: 400 30px/1 var(--serif); }
+  .state i { width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); }
+  .state.open i { background: #2f8a4e; box-shadow: 0 0 0 5px rgba(47,138,78,.18); }
+  .state.closed i { background: var(--bad); }
+  .clockline { font-size: 14px; color: var(--ink-2); margin: 6px 0 16px; font-variant-numeric: tabular-nums; }
+  .res { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+  .res .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .res .nm { font: 400 24px/1.1 var(--serif); } .res .n { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .res .track { height: 12px; border-radius: 6px; background: var(--paper); margin-top: 6px; overflow: hidden; }
+  .res .fill { height: 100%; border-radius: 6px; background: var(--ink-3); transition: width .6s var(--ease); }
+  .res li.lead .fill { background: var(--navy); }
+  .res .pj { font-size: 13px; color: var(--ink-3); }
+  .total { display: flex; gap: 24px; margin-top: 14px; font-size: 14px; color: var(--ink-2); }
+  .total b { font: 400 34px/1 var(--serif); color: var(--ink); display: block; }
+  .fin { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .fin input { padding: 10px 12px; font-size: 15px; }
+  .linkbtn { background: none; border: 0; padding: 6px; font: inherit; font-size: 13px; color: var(--ink-3); text-decoration: underline; cursor: pointer; }
+  .sub { font-size: 13px; color: var(--ink-3); }
+  .panel h2 { margin-bottom: 6px; }
+  .panel > .sub { margin: 0 0 14px; }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; } .check input { width: 18px; height: 18px; accent-color: var(--navy); }
+  .confirm { margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: #fdf3f2; box-shadow: inset 0 0 0 1px rgba(180,35,42,.25); }
+  .confirm p { margin: 0 0 10px; font-size: 14px; color: #7c1a1f; }
+  .btn.del-go { background: var(--bad); color: #fff; box-shadow: none; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; }
+  /* big screen */
+  .screen { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 5vw; padding: 5vh 6vw;
+    background: radial-gradient(120% 120% at 50% 40%, #25385a, #1b2a40 55%, #131f31); color: #fff; }
+  .screen[hidden] { display: none; }
+  .screen h2 { font: 400 clamp(40px, 6vw, 96px)/1 var(--serif); margin: 0 0 3vh; }
+  .screen .k { font-size: clamp(12px, 1.3vw, 20px); letter-spacing: .2em; text-transform: uppercase; color: var(--gold-hi); margin-bottom: 2vh; }
+  .screen ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2vh; }
+  .screen li { font: 400 clamp(24px, 3vw, 48px)/1.1 var(--serif); padding-bottom: 1.6vh; border-bottom: 1px solid rgba(217,191,140,.3); }
+  .screen li small { display: block; font: 400 clamp(13px, 1.2vw, 20px) var(--sans); color: rgba(255,255,255,.65); margin-top: .6vh; }
+  .screen .qrbox { background: #fff; border-radius: 3vh; padding: 3vh; justify-self: center; width: min(40vw, 70vh); }
+  .screen .qrbox svg { width: 100%; height: auto; display: block; }
+  .screen .cap { text-align: center; margin-top: 2vh; font-size: clamp(16px, 1.6vw, 26px); color: rgba(255,255,255,.85); }
+  .screen .cap b { color: #fff; font-weight: 600; }
+  .screen .x { position: absolute; top: 2vh; right: 2vw; background: none; border: 0; color: rgba(255,255,255,.5); font-size: 28px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
+    <div><div class="kicker">Innovation Challenge · Admin</div><h1>Ballot</h1></div>
+    <span class="grow"></span>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html">Help desk</a><a href="ballot.html" aria-current="page">Ballot</a></nav>
+  </header>
+
+  <p class="muted" id="loading">Loading…</p>
+  <section class="main" id="app" hidden>
+    <div class="stack">
+      <div class="panel">
+        <div class="bar">
+          <span class="state" id="state"><i></i><span id="stateText">Not open</span></span>
+          <span class="grow"></span>
+          <button class="btn small" id="screenBtn">Show voting code on the big screen</button>
+        </div>
+        <p class="clockline" id="clockline"></p>
+        <div class="bar" id="openBar">
+          <label class="sr" for="dur">Voting time</label>
+          <select id="dur" style="width: auto"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="0">Until I close it</option></select>
+          <button class="btn gold" id="openBtn">Open voting</button>
+        </div>
+        <div class="bar" id="liveBar" hidden>
+          <button class="btn gold" id="closeBtn">Close voting now</button>
+          <button class="btn" id="moreBtn">+2 minutes</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="bar"><h2 class="grow">Results</h2>
+          <label class="check"><input type="checkbox" id="hideNums"> Hide numbers</label>
+          <button class="btn small" id="copyRes">Copy result</button></div>
+        <ul class="res" id="res"></ul>
+        <div class="total"><div><b id="tTotal">0</b>votes</div><div><b id="tPhone">0</b>by phone</div><div><b id="tPaper">0</b>on paper</div><div><b id="tElig">0</b>eligible voters</div></div>
+        <p class="sub" id="tie" hidden style="color: var(--bad); margin: 14px 0 0"></p>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="panel">
+        <h2>Finalists</h2>
+        <p class="sub">Enter the three finalists once the directors choose them on Thursday morning. They can't be changed while voting is open.</p>
+        <div id="fins"></div>
+        <button class="btn small" id="addFin">Add a finalist</button>
+      </div>
+
+      <form class="panel" id="paper" autocomplete="off">
+        <h2>Paper ballots</h2>
+        <p class="sub">The backup if phones or Wi-Fi fail. Enter each ballot with the voter's registration number, so nobody votes twice.</p>
+        <div class="field"><label for="pWho">Voter</label><input id="pWho" list="pWhoList" type="text" placeholder="Name or reg #"><datalist id="pWhoList"></datalist></div>
+        <div class="field"><label for="pFin">Vote</label><select id="pFin"></select></div>
+        <p class="sub" id="pErr" style="color: var(--bad)"></p>
+        <button class="btn small" type="submit">Add paper ballot</button>
+      </form>
+
+      <div class="panel">
+        <h2>Testing</h2>
+        <p class="sub">Clear the votes after a practice run. Finalists stay.</p>
+        <button class="btn small" id="clearBtn">Clear all votes</button>
+        <div class="confirm" id="clearConfirm" hidden><p id="clearText"></p>
+          <div class="bar"><button class="btn small del-go" id="clearGo">Clear votes</button><button class="btn small" id="clearNo">Cancel</button></div></div>
+      </div>
+    </div>
+  </section>
+  <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only. Vote from vote.html in another tab of this browser.</p>
+</div>
+
+<section class="screen" id="screen" hidden aria-label="Voting code">
+  <button class="x" id="screenX" aria-label="Close">×</button>
+  <div><div class="k">Municipal Innovation Challenge</div><h2>Vote now</h2><ol id="sFins"></ol></div>
+  <div><div class="qrbox" id="sQr"></div><div class="cap" id="sCap"></div></div>
+</section>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const cfg = window.PASSPORT_CONFIG || {};
+  const voteUrl = cfg.PASSPORT_URL ? cfg.PASSPORT_URL.replace(/passport\.html$/, "vote.html") : new URL("vote.html", location.href).href.split("?")[0];
+  let me, finalists = [], votes = [], attendees = [], ballot = { state: "setup", closes_at: null }, poll = null;
+
+  if (!API.LIVE) $("demo").hidden = false;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function toast(msg) {
+    const t = $("toast"); t.textContent = "";
+    const c = el("span", "chip"); c.appendChild(el("span", "dot", "✓")); c.appendChild(document.createTextNode(msg)); t.appendChild(c);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.textContent = ""), 2600);
+  }
+  async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch (e) { toast("Couldn't copy. Your browser blocked the clipboard."); } }
+  const isOpen = () => ballot.state === "open" && (!ballot.closes_at || Date.now() < Date.parse(ballot.closes_at));
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  function qrSvg(text) {
+    const q = qrcode(0, "M"); q.addData(text); q.make();
+    const n = q.getModuleCount(), m = 2, size = n + m * 2, NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${size} ${size}`); svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Voting QR code");
+    let d = ""; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", size); bg.setAttribute("height", size); bg.setAttribute("fill", "#fff");
+    const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("fill", "#131416");
+    svg.append(bg, p); return svg;
+  }
+
+  /* ---------- state ---------- */
+  async function loadBallot() {
+    const b = await API.ballotGet(null);   // state as voters see it (an expired timer reads as closed)
+    ballot = { state: b.state, closes_at: b.closes_at };
+  }
+  function renderState() {
+    const open = isOpen();
+    const st = $("state"); st.className = "state " + (open ? "open" : ballot.state === "setup" ? "" : "closed");
+    $("stateText").textContent = open ? "Voting is open" : ballot.state === "setup" ? "Not open yet" : "Voting closed";
+    $("openBar").hidden = open; $("liveBar").hidden = !open;
+    $("moreBtn").hidden = !ballot.closes_at;
+    $("openBtn").textContent = ballot.state === "closed" ? "Reopen voting" : "Open voting";
+    $("openBtn").disabled = finalists.length < 2;
+    $("clockline").textContent = open ? (ballot.closes_at ? `Closes in ${mmss(Math.max(0, Math.round((Date.parse(ballot.closes_at) - Date.now()) / 1000)))}` : "Open until you close it")
+      : finalists.length < 2 ? "Add at least two finalists to open voting." : ballot.state === "closed" ? "Results are final unless you reopen voting." : "Attendees see a waiting screen until you open voting.";
+    document.querySelectorAll("#fins input, #fins button").forEach((x) => (x.disabled = open));
+    $("addFin").disabled = open; $("clearBtn").disabled = open;
+    renderScreen();
+  }
+  async function setBallot(state, minutes) {
+    const closes = state === "open" && minutes ? new Date(Date.now() + minutes * 60000).toISOString() : null;
+    try { await API.setBallot(state, closes); await loadBallot(); renderState(); toast(state === "open" ? "Voting is open" : "Voting closed"); }
+    catch (err) { toast("Couldn't change it: " + err.message); }
+  }
+  $("openBtn").addEventListener("click", () => setBallot("open", Number($("dur").value)));
+  $("closeBtn").addEventListener("click", () => setBallot("closed"));
+  $("moreBtn").addEventListener("click", async () => {
+    const base = Math.max(Date.now(), Date.parse(ballot.closes_at || 0));
+    try { await API.setBallot("open", new Date(base + 120000).toISOString()); await loadBallot(); renderState(); toast("Two more minutes"); }
+    catch (err) { toast("Couldn't change it: " + err.message); }
+  });
+
+  /* ---------- results ---------- */
+  async function loadVotes() { votes = await API.listVotes(); renderResults(); }
+  function renderResults() {
+    const hide = $("hideNums").checked, total = votes.length;
+    const counts = finalists.map((f) => ({ f, n: votes.filter((v) => v.finalist_id === f.id).length })).sort((a, b) => b.n - a.n);
+    const top = counts.length ? counts[0].n : 0;
+    const ul = $("res"); ul.textContent = "";
+    counts.forEach(({ f, n }) => {
+      const li = el("li", !hide && n === top && n > 0 ? "lead" : "");
+      const t = el("div", "top"); t.append(el("span", "nm", f.name), el("span", "n", hide ? "Hidden" : `${n} · ${total ? Math.round((n / total) * 100) : 0}%`));
+      li.appendChild(t); if (f.project) li.appendChild(el("div", "pj", f.project));
+      const tr = el("div", "track"), fill = el("div", "fill"); fill.style.width = hide ? "0%" : (total ? (n / total) * 100 : 0) + "%";
+      tr.appendChild(fill); li.appendChild(tr); ul.appendChild(li);
+    });
+    if (!finalists.length) ul.appendChild(el("li", "sub", "No finalists yet."));
+    $("tTotal").textContent = total;
+    $("tPhone").textContent = votes.filter((v) => v.source === "phone").length;
+    $("tPaper").textContent = votes.filter((v) => v.source === "paper").length;
+    $("tElig").textContent = attendees.filter((a) => a.eligible).length;
+    const tied = counts.filter((c) => c.n === top && top > 0);
+    $("tie").hidden = hide || tied.length < 2;
+    $("tie").textContent = `Tie for first between ${tied.map((c) => c.f.name).join(" and ")}. The rules use the directors' scores to break a tie.`;
+    renderScreen();
+  }
+  $("hideNums").addEventListener("change", renderResults);
+  $("copyRes").addEventListener("click", () => {
+    const counts = finalists.map((f) => ({ f, n: votes.filter((v) => v.finalist_id === f.id).length })).sort((a, b) => b.n - a.n);
+    copy([`Municipal Innovation Challenge ballot, ${new Date().toLocaleString()}, ${ballot.state === "open" ? "voting still open" : "voting closed"}, copied by ${me.email}`,
+      `${votes.length} votes (${votes.filter((v) => v.source === "phone").length} phone, ${votes.filter((v) => v.source === "paper").length} paper)`]
+      .concat(counts.map(({ f, n }) => `${f.name}: ${n}`)).join("\n"), "Result copied");
+  });
+
+  /* ---------- finalists ---------- */
+  function renderFinalists() {
+    const host = $("fins"); host.textContent = "";
+    finalists.forEach((f, i) => {
+      const row = el("form", "fin");
+      const nm = el("input"); nm.type = "text"; nm.value = f.name; nm.placeholder = "Municipality"; nm.setAttribute("aria-label", "Municipality");
+      const pj = el("input"); pj.type = "text"; pj.value = f.project || ""; pj.placeholder = "Project"; pj.setAttribute("aria-label", "Project");
+      const del = el("button", "linkbtn", "Remove"); del.type = "button";
+      const save = async () => {
+        if (!nm.value.trim()) return toast("Add the municipality's name.");
+        if (nm.value.trim() === f.name && pj.value.trim() === (f.project || "")) return;
+        try { Object.assign(f, await API.saveFinalist({ id: f.id, name: nm.value.trim(), project: pj.value.trim() || null })); toast("Saved"); renderResults(); }
+        catch (err) { toast("Couldn't save: " + err.message); }
+      };
+      nm.addEventListener("change", save); pj.addEventListener("change", save);
+      row.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+      del.addEventListener("click", async () => {
+        if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = votes.some((v) => v.finalist_id === f.id) ? "Remove, with its votes?" : "Remove?"; return; }
+        try { await API.deleteFinalist(f.id); finalists = finalists.filter((x) => x.id !== f.id); renderFinalists(); await loadVotes(); renderState(); }
+        catch (err) { toast("Couldn't remove: " + err.message); }
+      });
+      row.append(nm, pj, del); host.appendChild(row);
+    });
+    const sel = $("pFin"); sel.textContent = "";
+    finalists.forEach((f) => { const o = el("option", null, f.name); o.value = f.id; sel.appendChild(o); });
+    renderState();
+  }
+  $("addFin").addEventListener("click", async () => {
+    try {
+      const f = await API.saveFinalist({ name: `Finalist ${finalists.length + 1}`, project: null, sort: finalists.length + 1 });
+      finalists.push(f); renderFinalists(); const ins = $("fins").querySelectorAll("input"); ins[ins.length - 2].select();
+    } catch (err) { toast("Couldn't add: " + err.message); }
+  });
+
+  /* ---------- paper ballots ---------- */
+  const whoText = (a) => `${a.name} · ${a.municipality || "—"} · #${a.reg_id}`;
+  $("paper").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("pErr").textContent = "";
+    const t = $("pWho").value.trim();
+    const a = attendees.find((x) => whoText(x) === t) || attendees.find((x) => x.reg_id === t.replace(/^#/, ""));
+    if (!a) return ($("pErr").textContent = "Pick the voter from the list, or type their registration number.");
+    if (!a.eligible) return ($("pErr").textContent = `${a.name} is marked as OMAG staff or a vendor, so can't vote.`);
+    if (!$("pFin").value) return ($("pErr").textContent = "Add finalists first.");
+    try { await API.addPaperVote(a.id, $("pFin").value, me.email); $("pWho").value = ""; toast(`Paper ballot added for ${a.name}`); await loadVotes(); }
+    catch (err) { $("pErr").textContent = err.message; }
+  });
+
+  /* ---------- testing ---------- */
+  $("clearBtn").addEventListener("click", () => { $("clearText").textContent = `Clear all ${votes.length} votes? This can't be undone. Use it only after a practice run.`; $("clearConfirm").hidden = false; });
+  $("clearNo").addEventListener("click", () => ($("clearConfirm").hidden = true));
+  $("clearGo").addEventListener("click", async () => {
+    try { await API.clearVotes(); await API.setBallot("setup", null); await loadBallot(); await loadVotes(); renderState(); $("clearConfirm").hidden = true; toast("Votes cleared"); }
+    catch (err) { toast("Couldn't clear: " + err.message); }
+  });
+
+  /* ---------- big screen ---------- */
+  function renderScreen() {
+    if ($("screen").hidden) return;
+    const ol = $("sFins"); ol.textContent = "";
+    finalists.forEach((f) => { const li = el("li", null, f.name); if (f.project) li.appendChild(el("small", null, f.project)); ol.appendChild(li); });
+    const cap = $("sCap"); cap.textContent = "";
+    const open = isOpen();
+    cap.append(document.createTextNode(open ? "Scan with your phone camera · " : "Voting isn't open · "), el("b", null, `${votes.length} ${votes.length === 1 ? "vote" : "votes"}`));
+    if (open && ballot.closes_at) cap.append(document.createTextNode(` · closes in ${mmss(Math.max(0, Math.round((Date.parse(ballot.closes_at) - Date.now()) / 1000)))}`));
+  }
+  $("screenBtn").addEventListener("click", async () => {
+    $("sQr").textContent = ""; $("sQr").appendChild(qrSvg(voteUrl)); $("screen").hidden = false; renderScreen();
+    try { await document.documentElement.requestFullscreen(); } catch (e) { /* stays as an overlay */ }
+  });
+  const closeScreen = () => { $("screen").hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  $("screenX").addEventListener("click", closeScreen);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("screen").hidden) closeScreen(); });
+
+  /* ---------- start ---------- */
+  (async () => {
+    me = await API.currentAdmin();
+    if (!me || me.notAdmin) { location.href = "admin.html"; return; }
+    [finalists, attendees] = await Promise.all([API.listFinalists(), API.listAttendees()]);
+    const dl = $("pWhoList"); attendees.forEach((a) => { const o = el("option"); o.value = whoText(a); dl.appendChild(o); });
+    await loadBallot(); await loadVotes(); renderFinalists();
+    $("loading").hidden = true; $("app").hidden = false;
+    // live: votes every 3 seconds while open, the clock every second
+    setInterval(async () => { if (document.hidden) return; try { const was = isOpen(); await loadBallot(); if (isOpen() || was) await loadVotes(); renderState(); } catch (e) {} }, 3000);
+    setInterval(() => { if (isOpen()) renderState(); }, 1000);
+  })();
+}
+</script>
+</body>
+</html>

@@ -107,6 +107,32 @@
     },
     vendorDirectory: async () => must(await client().rpc("vendor_directory")),
 
+    // Innovation Challenge ballot
+    ballotGet: async (pass) => must(await client().rpc("ballot_get", { p_pass: pass || null })),
+    ballotVote: async (pass, finalistId) => must(await client().rpc("ballot_vote", { p_pass: pass, p_finalist: finalistId })),
+    listFinalists: async () => must(await client().from("ballot_finalists").select("*").order("sort").order("name")),
+    saveFinalist: async (row) => {
+      const { id, ...rest } = row;
+      const q = id ? client().from("ballot_finalists").update(rest).eq("id", id) : client().from("ballot_finalists").insert(rest);
+      return must(await q.select().single());
+    },
+    deleteFinalist: async (id) => must(await client().from("ballot_finalists").delete().eq("id", id)),
+    listVotes: async () => {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        const page = must(await client().from("ballot_votes").select("attendee_id, finalist_id, source, voted_at, entered_by").range(from, from + 999));
+        out.push(...page); if (page.length < 1000) return out;
+      }
+    },
+    addPaperVote: async (attendeeId, finalistId, email) => {
+      const { error } = await client().from("ballot_votes").insert({ attendee_id: attendeeId, finalist_id: finalistId, source: "paper", entered_by: email });
+      if (error && error.code === "23505") throw new Error("This attendee has already voted.");
+      if (error) throw new Error(error.message);
+    },
+    clearVotes: async () => must(await client().from("ballot_votes").delete().not("attendee_id", "is", null)),
+    setBallot: async (state, closesAt) =>
+      must(await client().from("settings").upsert([{ key: "ballot_state", value: state }, { key: "ballot_closes_at", value: closesAt || null }])),
+
     drawingCounts: async (day, beforeIso) => must(await client().rpc("drawing_counts", { p_day: day, p_before: beforeIso })),
     listWinners: async (day) =>
       must(await client().from("winners").select("id, event_day, attendee_id, prize, drawn_at, drawn_by, attendees(name, municipality, reg_id)")
@@ -141,6 +167,7 @@
     ].map(([reg_id, name, municipality, email], i) => ({ id: "att-" + i, reg_id, name, municipality, email, eligible: true, pass_token: "pass" + reg_id }));
     db.stamps = db.stamps || [];
     db.winners = db.winners || [];
+    db.ballot = db.ballot || { state: "setup", closes_at: null, finalists: [], votes: [] };
     if (!db.sessions && window.OMAG50) {   // pages without the program list leave it to fill later
       const seedRows = window.OMAG50.seed;
       db.sessions = seedRows.map((r, i) => ({ id: "ses-" + i, day: r[0], starts: r[1], ends: r[2], kind: r[3], track: r[4], room: r[5],
@@ -296,6 +323,42 @@
       db.sessions.push(...made); store(db); return wait(made);
     },
     deleteSession: async (id) => { const db = load(); db.sessions = db.sessions.filter((x) => x.id !== id); store(db); return wait(); },
+    ballotGet: async (pass) => {
+      const db = load(), b = db.ballot;
+      const open = b.state === "open" && (!b.closes_at || Date.now() < Date.parse(b.closes_at));
+      const a = pass && db.attendees.find((x) => x.pass_token === pass);
+      const v = a && b.votes.find((x) => x.attendee_id === a.id);
+      return wait({ state: open ? "open" : b.state === "setup" ? "setup" : "closed", closes_at: open ? b.closes_at : null,
+        finalists: b.finalists.slice().sort((x, y) => x.sort - y.sort).map(({ id, name, project }) => ({ id, name, project })),
+        voter: a ? { name: a.name, eligible: a.eligible, voted_for: v ? v.finalist_id : null } : null });
+    },
+    ballotVote: async (pass, finalistId) => {
+      const db = load(), b = db.ballot, a = db.attendees.find((x) => x.pass_token === pass);
+      if (!a) throw new Error("This passport isn't recognized. Stop by the registration desk.");
+      if (!a.eligible) throw new Error("OMAG staff and vendors can't vote in the Innovation Challenge.");
+      if (!(b.state === "open" && (!b.closes_at || Date.now() < Date.parse(b.closes_at)))) throw new Error("Voting is closed.");
+      if (!b.finalists.some((f) => f.id === finalistId)) throw new Error("Pick one of the finalists.");
+      const had = b.votes.find((x) => x.attendee_id === a.id);
+      if (!had) { b.votes.push({ attendee_id: a.id, finalist_id: finalistId, source: "phone", voted_at: new Date().toISOString() }); store(db); }
+      return wait({ status: had ? "already" : "voted", voted_for: had ? had.finalist_id : finalistId });
+    },
+    listFinalists: async () => wait(load().ballot.finalists.slice().sort((x, y) => x.sort - y.sort)),
+    saveFinalist: async (row) => {
+      const db = load(); let f;
+      if (row.id) { f = db.ballot.finalists.find((x) => x.id === row.id); Object.assign(f, row); }
+      else { f = { id: "fin-" + Math.random().toString(36).slice(2), sort: 0, ...row }; db.ballot.finalists.push(f); }
+      store(db); return wait(f);
+    },
+    deleteFinalist: async (id) => { const db = load(); db.ballot.finalists = db.ballot.finalists.filter((x) => x.id !== id); db.ballot.votes = db.ballot.votes.filter((x) => x.finalist_id !== id); store(db); return wait(); },
+    listVotes: async () => wait(load().ballot.votes.slice()),
+    addPaperVote: async (attendeeId, finalistId, email) => {
+      const db = load();
+      if (db.ballot.votes.some((x) => x.attendee_id === attendeeId)) throw new Error("This attendee has already voted.");
+      db.ballot.votes.push({ attendee_id: attendeeId, finalist_id: finalistId, source: "paper", entered_by: email, voted_at: new Date().toISOString() });
+      store(db); return wait();
+    },
+    clearVotes: async () => { const db = load(); db.ballot.votes = []; store(db); return wait(); },
+    setBallot: async (state, closesAt) => { const db = load(); db.ballot.state = state; db.ballot.closes_at = closesAt || null; store(db); return wait(); },
     vendorDirectory: async () => wait(load().vendors.filter((v) => v.status === "approved").map(card)
       .sort((a, b) => (a.short_name || "").toLowerCase().localeCompare((b.short_name || "").toLowerCase()))),
 
