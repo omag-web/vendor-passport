@@ -47,6 +47,10 @@
     updateVendor: async (id, patch) =>
       must(await client().from("vendors").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).select().single()),
     insertVendors: async (rows) => must(await client().from("vendors").insert(rows).select()),
+    deleteVendor: async (id) => {
+      const gone = must(await client().from("vendors").delete().eq("id", id).select("id"));
+      if (!gone.length) throw new Error("Nothing was deleted. Check that this account is on the admins list.");
+    },
     getLocked: async () => {
       const rows = must(await client().from("settings").select("value").eq("key", "intake_locked"));
       return rows.length ? rows[0].value === true : false;
@@ -112,6 +116,7 @@
       }));
       db.vendors.push(...made); store(db); return wait(made);
     },
+    deleteVendor: async (id) => { const db = load(); db.vendors = db.vendors.filter((x) => x.id !== id); store(db); return wait(); },
     getLocked: async () => load().locked,
     setLocked: async (on) => { const db = load(); db.locked = on; store(db); },
   };
