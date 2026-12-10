@@ -2,53 +2,431 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OMAG 50 · Vendor Passport</title>
-<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OMAG 50 · Risk, Resilience & The Road Ahead</title>
+<meta name="description" content="Schedule, exhibitors and the vendor passport for OMAG 50, June 2–4, 2027, at OKANA Resort, Oklahoma City.">
+<meta name="theme-color" content="#f6f5f1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OMAG 50">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/styles.css">
 <style>
-  .top { display: flex; justify-content: space-between; align-items: flex-start; }
-  .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 48px; align-items: center; padding: 28px 0 40px; }
-  .hero h1 { font-size: clamp(44px, 7vw, 76px); }
-  .hero h1 em { font-style: italic; color: var(--ink-2); }
-  .hero p { font-size: 17px; max-width: 46ch; margin: 22px 0 0; }
-  .pass { position: relative; aspect-ratio: 1.6 / 1; border-radius: 24px; padding: 24px 26px; color: #fff; display: flex; flex-direction: column; justify-content: space-between;
-    background: radial-gradient(120% 90% at 100% 0%, #24364f, var(--navy) 60%);
-    box-shadow: inset 0 0 0 1px rgba(217,191,140,.35), inset 0 0 0 5px var(--navy), inset 0 0 0 5.6px rgba(217,191,140,.22), 0 30px 50px -24px rgba(27,42,64,.6);
-    transform: rotate(-3deg); }
-  .pass .b { font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.75); }
-  .pass .b b { font: 400 18px/1 var(--serif); letter-spacing: 0; color: var(--gold-hi); margin-left: 2px; }
-  .pass .n { font: 400 34px/1.05 var(--serif); }
-  .pass .s { font-size: 13px; color: rgba(255,255,255,.65); }
-  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; border-top: 1px solid var(--line); padding-top: 28px; }
-  .links a { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink); padding: 22px; border-radius: 22px; background: var(--white);
-    box-shadow: 0 0 0 1px var(--line); transition: box-shadow .25s var(--ease), transform .25s var(--ease); }
-  .links a:hover { box-shadow: 0 0 0 1px var(--ink-3), 0 16px 30px -20px rgba(19,20,22,.35); transform: translateY(-2px); }
-  .links strong { font: 400 26px/1.1 var(--serif); display: flex; justify-content: space-between; align-items: center; }
-  .links span { color: var(--ink-2); font-size: 14px; }
-  @media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); padding-top: 32px; } .pass { max-width: 360px; } }
+  body { background: var(--paper); }
+  .app { max-width: 560px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 18px calc(96px + env(safe-area-inset-bottom)); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .top img { width: 76px; height: auto; }
+  .top .when { text-align: right; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+  .top .when b { display: block; color: var(--ink); font-weight: 500; font-size: 13px; }
+  .pane[hidden] { display: none; }
+  .pane h1 { font-size: 40px; margin: 6px 0 14px; }
+
+  /* day switcher */
+  .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 20px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); }
+  .days button { border: 0; background: none; border-radius: 16px; padding: 8px 4px; cursor: pointer; font: 500 13px var(--sans); color: var(--ink-2); display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .days button b { font: 400 22px/1 var(--serif); color: var(--ink); }
+  .days button[aria-pressed=true] { background: var(--navy); color: rgba(255,255,255,.75); }
+  .days button[aria-pressed=true] b { color: #fff; }
+  .focus { margin: 12px 2px 14px; font-size: 14px; color: var(--ink-2); }
+  .focus b { font: 400 19px var(--serif); color: var(--ink); font-weight: 400; margin-right: 6px; }
+
+  /* filter chips */
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 0; cursor: pointer;
+    font: 500 13px var(--sans); color: var(--ink); background: var(--white); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+  .chips button[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }
+  .tdot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+
+  /* schedule */
+  .slot { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .slot:first-child { border-top: 0; }
+  .slot .t { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; padding-top: 12px; color: var(--ink-2); }
+  .slot .items { display: flex; flex-direction: column; gap: 8px; }
+  .item { position: relative; border-radius: 18px; background: var(--white); box-shadow: 0 0 0 1px var(--line); }
+  .item > .open { display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; border-radius: 18px; padding: 12px 48px 12px 14px; }
+  .item > .open:active { transform: scale(.99); }
+  .item.quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+  .item.key { background: var(--navy); color: #fff; box-shadow: none; }
+  .item.key .meta, .item.key .eye { color: rgba(255,255,255,.7); }
+  .item.now { box-shadow: 0 0 0 2px var(--gold); }
+  .eye { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 6px; }
+  .nowtag { background: var(--gold); color: #fff; border-radius: 8px; padding: 1px 7px; letter-spacing: .08em; }
+  .item h3 { margin: 3px 0 2px; font: 400 21px/1.15 var(--serif); }
+  .meta { font-size: 13px; color: var(--ink-2); }
+  .rooms { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  .rooms li { display: flex; align-items: center; gap: 8px; }
+  .star { position: absolute; top: 8px; right: 6px; width: 40px; height: 40px; border: 0; background: none; border-radius: 20px; cursor: pointer; color: var(--ink-3); display: flex; align-items: center; justify-content: center; }
+  .star svg { width: 22px; height: 22px; }
+  .star[aria-pressed=true] { color: var(--gold); }
+  .item.key .star { color: rgba(255,255,255,.55); } .item.key .star[aria-pressed=true] { color: var(--gold-hi); }
+  .empty { text-align: center; color: var(--ink-3); font-size: 14px; padding: 36px 12px; }
+  .note { font-size: 12px; color: var(--ink-3); margin: 10px 2px; }
+
+  /* vendors */
+  .search { position: relative; display: block; margin-bottom: 12px; }
+  .search input { padding-left: 42px; background: var(--white); }
+  .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--ink-3); }
+  .vlist { list-style: none; margin: 0; padding: 6px 0; border-radius: 22px; background: var(--white); box-shadow: 0 0 0 1px var(--line); }
+  .vlist li + li { border-top: 1px solid var(--line); }
+  .vlist button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 16px; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .logo { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; font: 400 18px var(--serif); }
+  .logo img { width: 100%; height: 100%; object-fit: contain; }
+  .vlist .nm { font-weight: 500; } .vlist .sub { font-size: 12px; color: var(--ink-3); }
+  .vlist .chev { margin-left: auto; color: var(--ink-3); }
+
+  /* passport tab */
+  .mini { border-radius: 24px; padding: 22px; color: #fff; background: radial-gradient(120% 90% at 100% 0%, #24364f 0%, #1b2a40 60%); box-shadow: 0 0 0 1px rgba(217,191,140,.35), 0 24px 40px -24px rgba(27,42,64,.6); }
+  .mini .kicker { color: rgba(255,255,255,.55); margin-bottom: 4px; }
+  .mini .nm { font: 400 30px/1.05 var(--serif); }
+  .mini .ct { margin-top: 16px; font-size: 14px; color: rgba(255,255,255,.75); }
+  .mini .ct b { font: 400 46px/1 var(--serif); color: #fff; margin-right: 6px; }
+  .steps { list-style: none; counter-reset: s; margin: 18px 0; padding: 0; display: grid; gap: 10px; }
+  .steps li { counter-increment: s; display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
+  .steps li::before { content: counter(s); flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; font: 400 16px var(--serif); }
+
+  /* bottom sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(19,20,22,.35); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); z-index: 20; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 50%; bottom: 0; width: min(560px, 100%); max-height: 86vh; overflow-y: auto; transform: translate(-50%, 104%); transition: transform .4s var(--ease);
+    background: var(--paper); border-radius: 28px 28px 0 0; padding: 10px 20px calc(28px + env(safe-area-inset-bottom)); z-index: 21; box-shadow: 0 -20px 50px -20px rgba(19,20,22,.35); }
+  .sheet.open { transform: translate(-50%, 0); }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: #d6d3cb; margin: 4px auto 14px; }
+  .sheet h2 { font-size: 30px; line-height: 1.08; margin: 4px 0 10px; }
+  .facts { display: grid; gap: 8px; margin: 14px 0; padding: 14px 16px; border-radius: 18px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; }
+  .facts div { display: flex; gap: 12px; } .facts span:first-child { width: 78px; flex: none; color: var(--ink-3); }
+  .sheet p.desc { font-size: 15px; line-height: 1.6; color: var(--ink-2); margin: 0 0 16px; white-space: pre-line; }
+  .sheet .btns { display: flex; gap: 10px; } .sheet .btns .btn { flex: 1; }
+
+  /* tab bar */
+  .tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); width: min(420px, calc(100% - 28px)); z-index: 10;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; border-radius: 26px;
+    background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 0 0 1px var(--line), 0 18px 36px -18px rgba(19,20,22,.35); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 20px; text-decoration: none; color: var(--ink-3); font-size: 11px; font-weight: 500; }
+  .tabbar a svg { width: 22px; height: 22px; }
+  .tabbar a[aria-current=page] { background: var(--ink); color: #fff; }
+  .install { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; margin-bottom: 14px; }
+  .install img { width: 36px; height: 36px; border-radius: 9px; flex: none; }
+  .install .x { margin-left: auto; border: 0; background: none; font-size: 20px; color: var(--ink-3); cursor: pointer; width: 32px; height: 32px; border-radius: 16px; }
+  .offline { font-size: 12px; color: var(--ink-2); background: #fbf7ee; border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; }
 </style>
 </head>
 <body>
-<main class="wrap">
-  <div class="top"><img src="assets/omag50-logo-light.webp" alt="OMAG 50: Risk, Resilience, and the Road Ahead" width="160" height="124" style="height:auto"><span class="kicker" style="margin:0">Vendor Passport</span></div>
-  <section class="hero">
-    <div>
-      <h1>Eight booths.<br>One drawing.<br><em>Every day.</em></h1>
-      <p class="muted">The digital vendor passport for OMAG's 50th anniversary conference. Attendees scan booth codes with their phone, no app needed. Vendors: use the private link OMAG emailed you to set up your booth card.</p>
-    </div>
-    <div class="pass" aria-hidden="true">
-      <span class="b">OMAG <b>50</b></span>
-      <div><div class="n">Your name</div><div class="s">Your municipality</div></div>
-    </div>
+<div class="app">
+  <header class="top">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50: Risk, Resilience & The Road Ahead" width="76" height="59">
+    <div class="when"><b>June 2–4, 2027</b>OKANA Resort, Oklahoma City</div>
+  </header>
+
+  <div class="install" id="install" hidden>
+    <img src="assets/icons/icon-192.png" alt="">
+    <span id="installText">Add OMAG 50 to your home screen for one-tap access during the conference.</span>
+    <button class="btn small" id="installBtn" hidden>Install</button>
+    <button class="x" id="installX" aria-label="Dismiss">×</button>
+  </div>
+  <div class="offline" id="offline" hidden>No connection. Showing the copy saved on this phone.</div>
+
+  <!-- ===== Schedule ===== -->
+  <section class="pane" id="schedule" aria-labelledby="schedH">
+    <h1 id="schedH">Schedule</h1>
+    <div class="days" id="days" role="group" aria-label="Day"></div>
+    <p class="focus" id="focus"></p>
+    <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+    <div id="slots"></div>
+    <p class="note">Every track runs all three days. In each breakout block, choose one session, or a Risk Lab in place of two blocks.</p>
   </section>
-  <nav class="links" aria-label="Pages">
-    <a href="prototype/"><strong>See the passport <span aria-hidden="true">→</span></strong><span>Clickable preview of the attendee passport and the daily drawing screen.</span></a>
-    <a href="admin.html"><strong>Staff sign in <span aria-hidden="true">→</span></strong><span>Import vendors, send their links, and review booth cards.</span></a>
-  </nav>
-</main>
+
+  <!-- ===== Vendors ===== -->
+  <section class="pane" id="vendors" aria-labelledby="vendH" hidden>
+    <h1 id="vendH">Exhibitors</h1>
+    <p class="muted" style="margin: -6px 0 14px; font-size: 14px">In the Sunset Ballroom all three days. Vendor breaks have no sessions running against them.</p>
+    <label class="search"><span class="sr">Search exhibitors</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="vq" type="search" placeholder="Search by name, booth or category" autocomplete="off"></label>
+    <ul class="vlist" id="vlist"></ul>
+    <p class="empty" id="vempty" hidden></p>
+    <p class="note">Vendor information is provided by each vendor. A listing is not an endorsement by OMAG.</p>
+  </section>
+
+  <!-- ===== Passport ===== -->
+  <section class="pane" id="passport" aria-labelledby="passH" hidden>
+    <h1 id="passH">Vendor Passport</h1>
+    <div id="passBox"></div>
+    <ol class="steps" id="howSteps">
+      <li><span>Scan the QR code on a vendor's table sign with your phone's camera.</span></li>
+      <li><span>Each different booth adds a stamp. Repeat visits don't count twice.</span></li>
+      <li><span><span id="howN">Visit 8 booths in a day</span> to be entered in that day's drawing at the closing session.</span></li>
+      <li><span>Your passport starts fresh each morning, so you can enter every day.</span></li>
+    </ol>
+    <p class="note">Winners must be present at the closing to win. One prize per person per day. OMAG staff and vendors can't win.</p>
+  </section>
+</div>
+
+<nav class="tabbar" aria-label="Sections">
+  <a href="#schedule" data-tab="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Schedule</a>
+  <a href="#vendors" data-tab="vendors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8M10 20v-5h4v5"/></svg>Exhibitors</a>
+  <a href="#passport" data-tab="passport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 5v14" stroke-dasharray="2 2.5"/></svg>Passport</a>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
+  <div class="grab" aria-hidden="true"></div>
+  <div id="sheetBody"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/agenda-seed.js"></script>
+<script src="js/api.js"></script>
+<script src="js/card.js"></script>
+<script>
+{
+  const API = window.PassportAPI, P = window.OMAG50, $ = (id) => document.getElementById(id);
+  const STARS = "omag50-stars", CACHE = "omag50-cache", PASS = "omag50-pass", INSTALL = "omag50-install-dismissed";
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lasts for this visit */ } },
+  };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const SHARED = ["keynote", "meal", "vendor_break", "closing", "general", "challenge", "evening"];
+  const STARRABLE = ["keynote", "session", "lab", "evening", "challenge"];
+  const trackOf = (n) => P.tracks.find((t) => t.name === n);
+  const fmt = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`; };
+  const fmtAmPm = (t) => fmt(t) + (Number(t.slice(0, 2)) < 12 ? " am" : " pm");
+  const starSvg = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>';
+  const starOff = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>';
+
+  /* ---------- the clock, in Oklahoma time (?now=2027-06-02T10:45 for testing) ---------- */
+  function okNow() {
+    const forced = new URLSearchParams(location.search).get("now");
+    if (forced && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(forced)) return { day: forced.slice(0, 10), time: forced.slice(11) };
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+    return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+  }
+
+  let sessions = [], vendors = [], stars = new Set(store.get(STARS, []));
+  const now = okNow();
+  let day = P.days.some((d) => d.date === now.day) ? now.day : P.days[0].date;
+  let filter = "all";
+
+  /* ---------- schedule ---------- */
+  function renderDays() {
+    const host = $("days"); host.textContent = "";
+    P.days.forEach((d) => {
+      const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", String(d.date === day));
+      b.append(el("span", null, d.short), el("b", null, String(Number(d.date.slice(8)))), el("span", null, d.theme));
+      b.setAttribute("aria-label", `${d.name}, June ${Number(d.date.slice(8))}: ${d.theme}`);
+      b.addEventListener("click", () => { day = d.date; renderSchedule(); });
+      host.appendChild(b);
+    });
+    const d = P.days.find((x) => x.date === day);
+    $("focus").textContent = ""; $("focus").append(el("b", null, d.theme), document.createTextNode(d.focus));
+  }
+
+  function renderChips() {
+    const host = $("chips"); host.textContent = "";
+    const opts = [["all", "All"], ["mine", `My schedule${stars.size ? " · " + stars.size : ""}`]].concat(P.tracks.map((t) => [t.name, t.name]));
+    opts.forEach(([v, label]) => {
+      const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", String(filter === v));
+      const t = trackOf(v); if (t) { const d = el("span", "tdot"); d.style.background = t.color; b.appendChild(d); }
+      b.appendChild(document.createTextNode(label));
+      b.addEventListener("click", () => { filter = v; renderSchedule(); });
+      host.appendChild(b);
+    });
+  }
+
+  function visible(s, all) {
+    if (s.kind === "block") {
+      // a breakout block shows only until its sessions are added
+      if (all.some((x) => x.kind === "session" && x.day === s.day && x.starts === s.starts)) return false;
+    }
+    if (filter === "all") return true;
+    if (filter === "mine") return stars.has(s.id) || (SHARED.includes(s.kind) && !s.track && s.kind !== "challenge" && s.kind !== "evening");
+    return s.track === filter || s.kind === "block" || (!s.track && SHARED.includes(s.kind));
+  }
+
+  function renderSchedule() {
+    renderDays(); renderChips();
+    const list = sessions.filter((s) => s.day === day).filter((s) => visible(s, sessions));
+    const host = $("slots"); host.textContent = "";
+    if (filter === "mine" && !list.some((s) => stars.has(s.id))) {
+      host.appendChild(el("p", "empty", "Tap the star on a session to add it here. Keynotes, meals and vendor breaks are always included."));
+    }
+    const groups = [];
+    list.forEach((s) => { const g = groups.find((x) => x.t === s.starts); if (g) g.items.push(s); else groups.push({ t: s.starts, items: [s] }); });
+    let nowEl = null;
+    groups.forEach((g) => {
+      const slot = el("div", "slot"); slot.appendChild(el("div", "t", fmt(g.t)));
+      const items = el("div", "items");
+      g.items.forEach((s) => { const c = card(s); items.appendChild(c); if (!nowEl && c.classList.contains("now")) nowEl = c; });
+      slot.appendChild(items); host.appendChild(slot);
+    });
+    if (!list.length && filter !== "mine") host.appendChild(el("p", "empty", "Nothing here for this day."));
+    if (nowEl && !renderSchedule.scrolled) { renderSchedule.scrolled = true; setTimeout(() => nowEl.scrollIntoView({ block: "center" }), 50); }
+  }
+
+  function card(s) {
+    const wrap = el("div", "item" + (s.kind === "keynote" ? " key" : "") + (["meal", "vendor_break", "block"].includes(s.kind) ? " quiet" : ""));
+    const b = el("button", "open"); b.type = "button"; wrap.appendChild(b);
+    const isNow = s.day === now.day && now.time >= s.starts && now.time < s.ends;
+    if (isNow) wrap.classList.add("now");
+    const eye = el("div", "eye");
+    if (isNow) eye.appendChild(el("span", "nowtag", "Now"));
+    const t = trackOf(s.track);
+    if (t) { const d = el("span", "tdot"); d.style.background = t.color; eye.appendChild(d); }
+    eye.appendChild(document.createTextNode(t ? `${P.kinds[s.kind]} · ${t.name}` : P.kinds[s.kind]));
+    b.appendChild(eye);
+    b.appendChild(el("h3", null, s.title));
+    b.appendChild(el("div", "meta", [`${fmtAmPm(s.starts)}–${fmtAmPm(s.ends)}`, s.room, s.speakers].filter(Boolean).join(" · ")));
+    if (s.kind === "block") {
+      const ul = el("ul", "rooms");
+      P.tracks.filter((x) => filter === "all" || filter === "mine" || x.name === filter).forEach((x) => {
+        const li = el("li"); const d = el("span", "tdot"); d.style.background = x.color;
+        li.append(d, document.createTextNode(`${x.name} · ${x.room}`)); ul.appendChild(li);
+      });
+      b.appendChild(ul);
+    }
+    b.addEventListener("click", () => openSession(s));
+    if (STARRABLE.includes(s.kind)) {
+      const st = el("button", "star"); st.type = "button";
+      const sync = () => { const on = stars.has(s.id); st.setAttribute("aria-pressed", String(on)); st.setAttribute("aria-label", on ? "Remove from my schedule" : "Add to my schedule"); st.innerHTML = on ? starSvg : starOff; };
+      const toggle = (e) => { e.stopPropagation(); e.preventDefault(); stars.has(s.id) ? stars.delete(s.id) : stars.add(s.id); store.set(STARS, [...stars]); sync(); renderChips(); if (filter === "mine") renderSchedule(); };
+      st.addEventListener("click", toggle);
+      sync(); wrap.appendChild(st);
+    }
+    return wrap;
+  }
+
+  function openSession(s) {
+    const body = $("sheetBody"); body.textContent = "";
+    const t = trackOf(s.track);
+    const eye = el("div", "eye");
+    if (t) { const d = el("span", "tdot"); d.style.background = t.color; eye.appendChild(d); }
+    eye.appendChild(document.createTextNode(t ? `${P.kinds[s.kind]} · ${t.name}` : P.kinds[s.kind]));
+    body.appendChild(eye);
+    body.appendChild(el("h2", null, s.title)).id = "sheetTitle";
+    const d = P.days.find((x) => x.date === s.day);
+    const facts = el("div", "facts");
+    [["When", `${d.name}, June ${Number(s.day.slice(8))} · ${fmtAmPm(s.starts)}–${fmtAmPm(s.ends)}`], ["Where", s.room], ["Speakers", s.speakers], ["For", s.audience], ["Credit", s.credit]]
+      .filter((f) => f[1]).forEach(([k, v]) => { const r = el("div"); r.append(el("span", null, k), el("span", null, v)); facts.appendChild(r); });
+    body.appendChild(facts);
+    if (s.kind === "block") {
+      const ul = el("ul", "rooms"); ul.style.fontSize = "15px"; ul.style.margin = "0 0 16px";
+      P.tracks.forEach((x) => { const li = el("li"); const dd = el("span", "tdot"); dd.style.background = x.color; li.append(dd, document.createTextNode(`${x.name} in ${x.room}`)); ul.appendChild(li); });
+      body.appendChild(ul);
+    }
+    if (s.description) body.appendChild(el("p", "desc", s.description));
+    const btns = el("div", "btns");
+    if (STARRABLE.includes(s.kind)) {
+      const sb = el("button", "btn", stars.has(s.id) ? "Remove from my schedule" : "Add to my schedule"); sb.type = "button";
+      sb.addEventListener("click", () => { stars.has(s.id) ? stars.delete(s.id) : stars.add(s.id); store.set(STARS, [...stars]); closeSheet(); renderSchedule(); });
+      btns.appendChild(sb);
+    }
+    const close = el("button", "btn gold", "Done"); close.type = "button"; close.addEventListener("click", closeSheet); btns.appendChild(close);
+    body.appendChild(btns);
+    openSheet();
+  }
+
+  /* ---------- vendors ---------- */
+  const initials = (n) => (n || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  function renderVendors() {
+    const q = $("vq").value.trim().toLowerCase();
+    const list = vendors.filter((v) => !q || [v.short_name, v.category, v.booth && "booth " + v.booth, v.blurb].some((x) => x && String(x).toLowerCase().includes(q)));
+    const ul = $("vlist"); ul.textContent = ""; ul.hidden = !list.length;
+    list.forEach((v) => {
+      const li = el("li"), b = el("button"); b.type = "button";
+      const lg = el("span", "logo");
+      if (v.logo_data && /^data:image\/(png|jpeg|webp);base64,/.test(v.logo_data)) { const i = new Image(); i.src = v.logo_data; i.alt = ""; lg.appendChild(i); }
+      else lg.textContent = initials(v.short_name);
+      const t = el("span"); t.append(el("div", "nm", v.short_name), el("div", "sub", [v.booth ? "Booth " + v.booth : null, v.category].filter(Boolean).join(" · ")));
+      b.append(lg, t, el("span", "chev", "›"));
+      b.addEventListener("click", () => openVendor(v));
+      li.appendChild(b); ul.appendChild(li);
+    });
+    $("vempty").hidden = list.length > 0;
+    $("vempty").textContent = vendors.length ? "No exhibitors match that search." : "Exhibitors appear here as their booth cards are approved.";
+  }
+  function openVendor(v) {
+    const body = $("sheetBody"); body.textContent = "";
+    const h = el("h2", "sr", v.short_name); h.id = "sheetTitle"; body.appendChild(h);
+    const host = el("div"); VendorCard.renderCard(host, v); body.appendChild(host);
+    const p = el("p", "note", "Scan the sign at their booth to stamp your passport."); p.style.textAlign = "center"; body.appendChild(p);
+    const btns = el("div", "btns"); const close = el("button", "btn gold", "Done"); close.type = "button"; close.addEventListener("click", closeSheet);
+    btns.appendChild(close); body.appendChild(btns);
+    openSheet();
+  }
+
+  /* ---------- passport ---------- */
+  async function renderPassport() {
+    const box = $("passBox"); box.textContent = "";
+    const pass = (() => { try { return localStorage.getItem(PASS); } catch (e) { return null; } })();
+    let p = null;
+    if (pass) { try { p = await API.passportGet(pass); } catch (e) { p = null; } }
+    if (p) {
+      $("howN").textContent = `Visit ${p.threshold} booths in a day`;
+      const m = el("div", "mini");
+      m.append(el("div", "kicker", "Your passport"), el("div", "nm", p.name));
+      const ct = el("div", "ct"); ct.append(el("b", null, String(p.stamps.length)), document.createTextNode(p.open ? `of ${p.threshold} booths today` : "Stamps open on the conference days"));
+      m.appendChild(ct); box.appendChild(m);
+      const a = el("a", "btn gold", "Open my passport"); a.href = "passport.html"; a.style.width = "100%"; a.style.marginTop = "14px"; box.appendChild(a);
+    } else {
+      const m = el("div", "banner");
+      m.textContent = "Your passport isn't on this phone yet. Stop by the registration desk and we'll get you started.";
+      box.appendChild(m);
+    }
+  }
+
+  /* ---------- sheet ---------- */
+  let lastFocus = null;
+  function openSheet() { lastFocus = document.activeElement; $("scrim").classList.add("open"); $("sheet").classList.add("open"); $("sheet").focus(); }
+  function closeSheet() { $("scrim").classList.remove("open"); $("sheet").classList.remove("open"); if (lastFocus) lastFocus.focus(); }
+  $("scrim").addEventListener("click", closeSheet);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && $("sheet").classList.contains("open")) closeSheet(); });
+
+  /* ---------- tabs ---------- */
+  function route() {
+    const tab = ["schedule", "vendors", "passport"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "schedule";
+    document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.id !== tab));
+    document.querySelectorAll(".tabbar a").forEach((a) => {
+      if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (tab === "passport") renderPassport();
+    scrollTo({ top: 0 });
+  }
+  addEventListener("hashchange", route);
+
+  /* ---------- install hint ---------- */
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  let deferred = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; if (!standalone && !store.get(INSTALL, false)) { $("install").hidden = false; $("installBtn").hidden = false; } });
+  if (!standalone && !store.get(INSTALL, false) && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
+    $("installText").textContent = "Add OMAG 50 to your home screen: tap Share, then Add to Home Screen.";
+    $("install").hidden = false;
+  }
+  $("installBtn").addEventListener("click", async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("install").hidden = true; });
+  $("installX").addEventListener("click", () => { store.set(INSTALL, true); $("install").hidden = true; });
+
+  /* ---------- load (falls back to the copy saved on this phone) ---------- */
+  (async () => {
+    route();
+    try {
+      [sessions, vendors] = await Promise.all([API.listSessions(), API.vendorDirectory()]);
+      sessions = sessions.filter((s) => s.published);
+      store.set(CACHE, { sessions, vendors, at: Date.now() });
+    } catch (e) {
+      const c = store.get(CACHE, null);
+      if (c) { sessions = c.sessions; vendors = c.vendors; $("offline").hidden = false; }
+    }
+    renderSchedule(); renderVendors();
+  })();
+  $("vq").addEventListener("input", renderVendors);
+}
+</script>
 </body>
 </html>

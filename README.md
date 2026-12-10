@@ -2,6 +2,14 @@
 
 The digital vendor passport and daily raffles for OMAG's 50th anniversary conference.
 
+- `index.html`: **the conference app** attendees open (omag50.vercel.app). Schedule (by day, track filters,
+  "My schedule" stars kept on the phone, "Now" highlight in Oklahoma time), exhibitors (approved vendor cards),
+  and their passport. Installs to the home screen (`manifest.webmanifest`). If the connection drops it shows the
+  last copy saved on the phone. Add `?now=2027-06-02T10:45` to the address to preview a moment of the event.
+- `sessions.html` (admin): the schedule. Edit, add, duplicate, delete, show or hide items, and import sessions
+  from a spreadsheet. A breakout block ("Breakout 1") disappears from the app once sessions starting at the same
+  time are added. The program was filled from the OMAG 50 Conference Working Plan (`js/agenda-seed.js`).
+- `staff.html`: the staff starting page.
 - `vendor.html?v=<token>`: the vendor's private page. They fill in their card (with a live preview), and during
   the event the same page shows their visit counts and the attendees who shared their contact.
 - `passport.html`: what every booth QR code opens. Stamps the attendee's passport and shows the vendor's card.

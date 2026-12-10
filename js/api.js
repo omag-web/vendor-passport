@@ -27,6 +27,8 @@
     return sb;
   }
   const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  // Postgres sends times as "09:00:00"; the pages use "09:00".
+  const trimTimes = (r) => ({ ...r, starts: String(r.starts).slice(0, 5), ends: String(r.ends).slice(0, 5) });
 
   const live = {
     vendorGet: async (token) => must(await client().rpc("vendor_get", { p_token: token })),
@@ -87,6 +89,24 @@
         out.push(...page); if (page.length < 1000) return out;
       }
     },
+    // schedule and directory (public reads only what is published / approved)
+    listSessions: async () => {
+      const rows = must(await client().from("sessions").select("*").order("day").order("starts").order("kind"));
+      return rows.map(trimTimes);
+    },
+    saveSession: async (row) => {
+      const { id, ...rest } = row;
+      const q = id ? client().from("sessions").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", id)
+                   : client().from("sessions").insert(rest);
+      return trimTimes(must(await q.select().single()));
+    },
+    insertSessions: async (rows) => must(await client().from("sessions").insert(rows).select()).map(trimTimes),
+    deleteSession: async (id) => {
+      const gone = must(await client().from("sessions").delete().eq("id", id).select("id"));
+      if (!gone.length) throw new Error("Nothing was deleted. Check that this account is on the admins list.");
+    },
+    vendorDirectory: async () => must(await client().rpc("vendor_directory")),
+
     drawingCounts: async (day, beforeIso) => must(await client().rpc("drawing_counts", { p_day: day, p_before: beforeIso })),
     listWinners: async (day) =>
       must(await client().from("winners").select("id, event_day, attendee_id, prize, drawn_at, drawn_by, attendees(name, municipality, reg_id)")
@@ -114,13 +134,18 @@
   const newCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
   const seedPassport = (db) => {
     db.settings = db.settings || { threshold: 8, flag_seconds: 20,
-      stamp_days: [localDay(), "2027-06-01", "2027-06-02", "2027-06-03", "2027-06-04"] };
+      stamp_days: [localDay(), "2027-06-02", "2027-06-03", "2027-06-04"] };
     db.attendees = db.attendees || [
       ["1001", "Jordan Smith", "Edmond", "jordan@example.com"], ["1002", "Alex Rivera", "Enid", "alex@example.com"],
       ["1003", "Casey Lee", "Norman", null], ["1004", "Morgan Hill", "Tulsa", "morgan@example.com"],
     ].map(([reg_id, name, municipality, email], i) => ({ id: "att-" + i, reg_id, name, municipality, email, eligible: true, pass_token: "pass" + reg_id }));
     db.stamps = db.stamps || [];
     db.winners = db.winners || [];
+    if (!db.sessions && window.OMAG50) {   // pages without the program list leave it to fill later
+      const seedRows = window.OMAG50.seed;
+      db.sessions = seedRows.map((r, i) => ({ id: "ses-" + i, day: r[0], starts: r[1], ends: r[2], kind: r[3], track: r[4], room: r[5],
+        title: r[6], description: r[7], speakers: r[8], audience: null, credit: null, published: r[9], updated_at: new Date().toISOString() }));
+    }
     if (db.settings.cutoff_minutes == null) db.settings.cutoff_minutes = 60;
     db.vendors.forEach((v, i) => { if (!v.booth_code) v.booth_code = CODES[i] || newCode(); });
     return db;
@@ -255,6 +280,25 @@
       });
       return wait(Object.values(by).sort((a, b) => b.visits - a.visits));
     },
+    listSessions: async () => {
+      const db = load(), admin = Boolean(sessionStorage.getItem(KEY + "-admin"));
+      return wait((db.sessions || []).filter((x) => admin || x.published)
+        .sort((a, b) => a.day.localeCompare(b.day) || a.starts.localeCompare(b.starts) || a.kind.localeCompare(b.kind)));
+    },
+    saveSession: async (row) => {
+      const db = load(); let s;
+      if (row.id) { s = db.sessions.find((x) => x.id === row.id); Object.assign(s, row, { updated_at: new Date().toISOString() }); }
+      else { s = { id: "ses-" + Math.random().toString(36).slice(2), audience: null, credit: null, ...row, updated_at: new Date().toISOString() }; db.sessions.push(s); }
+      store(db); return wait(s);
+    },
+    insertSessions: async (rows) => {
+      const db = load(), made = rows.map((r) => ({ id: "ses-" + Math.random().toString(36).slice(2), updated_at: new Date().toISOString(), ...r }));
+      db.sessions.push(...made); store(db); return wait(made);
+    },
+    deleteSession: async (id) => { const db = load(); db.sessions = db.sessions.filter((x) => x.id !== id); store(db); return wait(); },
+    vendorDirectory: async () => wait(load().vendors.filter((v) => v.status === "approved").map(card)
+      .sort((a, b) => (a.short_name || "").toLowerCase().localeCompare((b.short_name || "").toLowerCase()))),
+
     drawingCounts: async (day, beforeIso) => {
       const db = load(), by = {}, cut = Date.parse(beforeIso);
       db.stamps.filter((s) => s.event_day === day && Date.parse(s.stamped_at) <= cut).forEach((s) => {
@@ -308,5 +352,23 @@
   // A leading = + - @ would run as a formula in Excel, so it gets an apostrophe.
   const csvCell = (s) => { s = s == null ? "" : String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
-  window.PassportAPI = { LIVE, CATEGORIES, LIMITS, validate, parseCSV, csvCell, ...(LIVE ? live : demo) };
+  // Same rules as the sessions table.
+  const KINDS = ["keynote", "session", "lab", "block", "meal", "vendor_break", "closing", "challenge", "evening", "general"];
+  const TRACKS = ["HR / Legal", "Public Safety", "Public Works", "Leadership / Administration"];
+  function validateSession(f) {
+    const e = {}, t = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!/^2027-06-0[1-4]$/.test(f.day || "")) e.day = "Pick a conference day.";
+    if (!t.test(f.starts || "")) e.starts = "Use a time like 09:00.";
+    if (!t.test(f.ends || "")) e.ends = "Use a time like 09:45.";
+    else if (t.test(f.starts || "") && f.ends <= f.starts) e.ends = "Ends must be after it starts.";
+    if (!KINDS.includes(f.kind)) e.kind = "Pick a type.";
+    if (f.track && !TRACKS.includes(f.track)) e.track = "Pick a track or leave it blank.";
+    if (!f.title || !f.title.trim()) e.title = "Add a title.";
+    else if (f.title.trim().length > 140) e.title = "Keep it to 140 characters.";
+    if (f.description && f.description.length > 1200) e.description = "Keep it to 1,200 characters.";
+    if (f.room && f.room.length > 60) e.room = "Keep it to 60 characters.";
+    return e;
+  }
+
+  window.PassportAPI = { KINDS, TRACKS, validateSession, LIVE, CATEGORIES, LIMITS, validate, parseCSV, csvCell, ...(LIVE ? live : demo) };
 })();
