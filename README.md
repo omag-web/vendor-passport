@@ -38,7 +38,7 @@ Serve the folder over http for the best results (`npx serve .` or `python3 -m ht
    ```
    Under **Authentication → Providers → Email**, turn off "Allow new users to sign up" so only people you add can
    sign in.
-3. **Keys.** Copy the Project URL and the `anon` public key from **Project Settings → API** into `config.js`.
+3. **Keys.** Copy the Project URL and the publishable key (`sb_publishable_…`, or the older `anon` key) from **Project Settings → API Keys** into `config.js`.
    The anon key is designed to be public. The database rules keep vendor data private: vendors can only read and
    change their own row through their token, and only staff on the `admins` list can see the table.
 4. **Publish.** Push to `omag-web/vendor-passport` and turn on GitHub Pages (Settings → Pages → Deploy from branch,
