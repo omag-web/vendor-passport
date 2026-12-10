@@ -121,6 +121,12 @@
             <div class="sub grow" id="pool">Pool: 0</div>
             <button class="btn gold" id="drawBtn">Draw</button>
           </div>
+          <div class="bar" style="margin-top: 10px">
+            <label class="check"><input type="checkbox" id="onScreen" checked> Show on the big screen</label>
+            <span class="grow"></span>
+            <a class="btn small" href="screen.html" target="_blank" rel="noopener">Open big screen</a>
+            <button class="btn small" type="button" id="clearScreen">Back to qualified count</button>
+          </div>
           <ol class="winners" id="winners"></ol>
           <p class="sub" id="drawNote" style="margin: 12px 0 0">Call the winner first. If they're not here, go down the alternates and award the prize to the first one who is. Each person can win one prize a day, so winners drop out of the pool for the rest of the day.</p>
         </div>
@@ -307,14 +313,26 @@
       li.appendChild(t);
       if (r.flagged) li.appendChild(el("span", "tag flag", "Flagged: check"));
       const b = el("button", "btn small award", "Here: award"); b.type = "button";
-      b.addEventListener("click", () => award(r, b)); li.appendChild(b);
+      b.addEventListener("click", () => award(r, b, i)); li.appendChild(b);
       ol.appendChild(li);
     });
   }
-  async function award(r, btn) {
+  // The big screen (screen.html) follows the "screen" setting, which this page writes.
+  const screenId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  async function toScreen(state) {
+    if (!$("onScreen").checked && state.state !== "idle") return;
+    try { await API.setSettings({ screen: { day: $("day").value, ...state } }); }
+    catch (err) { toast("The big screen didn't update: " + err.message); }
+  }
+  $("clearScreen").addEventListener("click", async () => { await toScreen({ id: screenId(), state: "idle" }); toast("Big screen shows the qualified count"); });
+
+  async function award(r, btn, i) {
     btn.disabled = true;
+    const prize = $("prize").value.trim() || null;
     try {
-      await API.addWinner({ event_day: $("day").value, attendee_id: r.attendee_id, prize: $("prize").value.trim() || null, drawn_by: me.email });
+      await API.addWinner({ event_day: $("day").value, attendee_id: r.attendee_id, prize, drawn_by: me.email });
+      // the winner (or the alternate who was here) on the big screen
+      await toScreen({ id: screenId(), state: "awarded", prize, alternate: i > 0, winner: { name: r.name, town: r.municipality || "" }, at: Date.now() });
       toast(`${r.name} won${$("prize").value.trim() ? " the " + $("prize").value.trim() : ""}`);
       $("prize").value = ""; await loadDay();
     } catch (err) { btn.disabled = false; toast("Couldn't save: " + err.message); }
@@ -323,8 +341,17 @@
     await loadPool();
     const p = eligibleNow().slice(), take = Math.min(p.length, 1 + Number($("alts").value));
     lastDraw = [];
+    const poolSize = p.length;
     for (let i = 0; i < take; i++) lastDraw.push(p.splice(randomInt(p.length), 1)[0]);
     renderDraw();
+    if (lastDraw.length) {
+      // names to spin past on the big screen: others from the pool, the winner last
+      const others = eligibleNow().filter((x) => x.attendee_id !== lastDraw[0].attendee_id).sort(() => Math.random() - 0.5).slice(0, 28)
+        .map((x) => ({ name: x.name, town: x.municipality || "" }));
+      while (others.length && others.length < 12) others.push(...others.slice(0, 12 - others.length));
+      await toScreen({ id: screenId(), state: "draw", prize: $("prize").value.trim() || null, pool: poolSize, reel: others,
+        winner: { name: lastDraw[0].name, town: lastDraw[0].municipality || "" }, at: Date.now() });
+    }
   });
   $("drawAt").addEventListener("change", loadPool);
 
