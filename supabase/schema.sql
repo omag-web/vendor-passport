@@ -699,3 +699,29 @@ returns json language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.winners_public() from public;
 grant execute on function public.winners_public() to anon, authenticated;
+
+
+-- ===========================================================================
+-- PART 8 · Suggested itineraries
+-- Added Dec 2026. Safe to re-run. A named path through the program (for example
+-- "Police chiefs") that attendees can add to My schedule in one tap.
+-- ===========================================================================
+
+create table if not exists public.paths (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (char_length(name) between 1 and 60),
+  description text check (description is null or char_length(description) <= 240),
+  session_ids uuid[] not null default '{}',
+  sort        int not null default 0,
+  published   boolean not null default false,
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.paths enable row level security;
+drop policy if exists "admins manage paths" on public.paths;
+create policy "admins manage paths" on public.paths
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "anyone reads published paths" on public.paths;
+create policy "anyone reads published paths" on public.paths
+  for select to anon, authenticated using (published);
+grant select on public.paths to anon, authenticated;
