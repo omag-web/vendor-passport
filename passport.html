@@ -62,7 +62,7 @@
 <body>
 <main class="col">
   <div class="top">
-    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="84" height="65">
+    <a href="./#schedule" aria-label="OMAG 50 app: schedule and exhibitors"><img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="84" height="65"></a>
     <div class="kicker">Vendor Passport</div>
   </div>
 
@@ -112,6 +112,7 @@
     <button class="btn" type="submit">Stamp</button>
   </form>
   <p class="fine" id="codeHint" hidden>Camera not working? Type the six-letter code printed on the booth sign.</p>
+  <a class="btn" href="./#schedule" id="appLink" hidden>Schedule and exhibitors</a>
   <p class="fine" id="signoutRow" hidden>Not you? <button class="link" id="signout">Remove this passport from this phone</button></p>
   <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only. Try passport.html?p=pass1001&amp;b=KNSRGF after approving Acme in admin.</p>
 </main>
@@ -186,7 +187,7 @@
     current = p;
     drawPass(p, p.stamps.length); drawList(p);
     if (p.stamps.length >= p.threshold) status("win", "You're in today's drawing. Keep visiting booths: everyone's welcome.");
-    $("codeForm").hidden = $("codeHint").hidden = $("signoutRow").hidden = false;
+    $("codeForm").hidden = $("codeHint").hidden = $("signoutRow").hidden = $("appLink").hidden = false;
   }
 
   function showNoPass() {
