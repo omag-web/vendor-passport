@@ -44,7 +44,14 @@ Serve the folder over http for the best results (`npx serve .` or `python3 -m ht
    The anon key is designed to be public. The database rules keep vendor data private: vendors can only read and
    change their own row through their token, and only staff on the `admins` list can see the table.
 4. **Publish.** Push to `omag-web/vendor-passport` and turn on GitHub Pages (Settings → Pages → Deploy from branch,
-   `main`, root). Set `VENDOR_PAGE_URL` in `config.js` if the vendor page lives at a different address.
+   `main`, root).
+5. **Vercel (optional, same files).** In Vercel: **Add New → Project → Import** `omag-web/vendor-passport`,
+   Framework Preset **Other**, no build command, output directory left blank. Every push to `main` deploys.
+   `vercel.json` adds security headers and keeps the admin and vendor pages out of search engines.
+   Both hosts can run at once against the same database. Vendor links follow the address admin is opened on.
+   **Pull request previews on Vercel use the live database**, so treat them as live.
+6. **Booth QR address.** Set `PASSPORT_URL` in `config.js` to the final public address (for example a custom
+   domain on Vercel) before printing any signs. The Booth signs page shows the address the QR codes open.
 
 ### Updating an existing database
 
