@@ -2,6 +2,7 @@
 -- Run once in the Supabase SQL editor (Project → SQL → New query → paste → Run).
 -- Safe to re-run: every object is created only if missing, functions are replaced.
 
+-- On Supabase, pgcrypto lives in the "extensions" schema; functions below search it too.
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------------
@@ -181,7 +182,7 @@ $$;
 -- No 0/O, 1/I/L, so it reads cleanly off a sign.
 -- ---------------------------------------------------------------------------
 create or replace function public.new_booth_code()
-returns text language plpgsql volatile set search_path = public as $$
+returns text language plpgsql volatile set search_path = public, extensions as $$
 declare a constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; c text; b bytea;
 begin
   loop
