@@ -13,6 +13,18 @@
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
   .preview { position: sticky; top: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 8px; }
+  .live { margin-bottom: 24px; }
+  .live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .live-head .grow { flex: 1 1 auto; }
+  .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .num-box { border-radius: 18px; background: var(--paper); padding: 14px 16px; }
+  .num-box b { display: block; font: 400 40px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .num-box span { font-size: 13px; color: var(--ink-2); }
+  .num-box.code b { font: 600 20px/2 var(--sans); letter-spacing: .24em; }
+  .leads { list-style: none; margin: 14px 0 0; padding: 0; }
+  .leads li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--line); font-size: 14px; }
+  .leads .sub { color: var(--ink-3); font-size: 13px; }
+  @media (max-width: 560px) { .nums { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .preview { position: static; order: -1; } }
 </style>
 </head>
@@ -32,6 +44,22 @@
   <div id="app" hidden>
     <p class="muted" style="max-width: 62ch; margin: 0 0 20px">When an attendee scans your booth's QR code during the conference, they'll see this card on their phone. Fill it in, check the preview, and save. OMAG reviews each card before the event.</p>
     <div id="status" aria-live="polite" style="margin-bottom: 18px"></div>
+
+    <section class="panel live" id="live" hidden aria-labelledby="liveTitle">
+      <div class="live-head">
+        <div><div class="kicker" style="margin: 0">At the conference</div><h2 id="liveTitle">Your booth</h2></div>
+        <span class="grow"></span>
+        <button class="btn small" id="copyLeads" type="button">Copy leads</button>
+        <button class="btn small" id="refreshLive" type="button">Refresh</button>
+      </div>
+      <div class="nums">
+        <div class="num-box"><b id="vToday">0</b><span>passport visits today</span></div>
+        <div class="num-box"><b id="vTotal">0</b><span>visits, all days</span></div>
+        <div class="num-box"><b id="vLeads">0</b><span>shared their contact</span></div>
+      </div>
+      <ul class="leads" id="leads"></ul>
+      <p class="muted" id="liveNote" style="font-size: 13px; margin: 12px 0 0">Numbers fill in during the conference. Each attendee counts once per day, however many times they scan. Leads are attendees who chose to share their contact with you. Your booth code is <b id="vCode"></b>.</p>
+    </section>
 
     <div class="layout">
       <form id="form" class="panel" novalidate>
@@ -82,7 +110,7 @@
         <div class="field">
           <label for="lead_email">Where should leads go?</label>
           <input id="lead_email" name="lead_email" type="email" autocomplete="email">
-          <span class="hint">Attendees who choose "Share my contact" at your booth are sent to this address. No one's details are shared without their OK.</span>
+          <span class="hint">Your contact for leads. Attendees who choose "Share my contact" at your booth appear on this page during the conference, ready to copy into a spreadsheet. No one's details are shared without their OK.</span>
           <span class="err" id="err-lead_email"></span>
         </div>
 
@@ -156,6 +184,36 @@
     catch (err) { $("err-logo").textContent = err.message; }
   }
 
+  let liveTimer = null, stats = null;
+  async function loadLive() {
+    try { stats = await API.vendorStats(token); } catch (e) { return; }
+    if (!stats) return;
+    $("live").hidden = false;
+    $("vToday").textContent = stats.visits_today; $("vTotal").textContent = stats.visits_total;
+    $("vLeads").textContent = stats.leads.length; $("vCode").textContent = stats.code;
+    const ul = $("leads"); ul.textContent = "";
+    stats.leads.slice(0, 50).forEach((l) => {
+      const li = document.createElement("li");
+      const a = document.createElement("div"); a.textContent = l.name;
+      const sub = document.createElement("div"); sub.className = "sub"; sub.textContent = [l.municipality, l.email].filter(Boolean).join(" · ");
+      a.appendChild(sub);
+      const t = document.createElement("span"); t.className = "sub";
+      t.textContent = new Date(l.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+      li.append(a, t); ul.appendChild(li);
+    });
+    if (stats.leads.length > 50) { const li = document.createElement("li"); li.className = "sub"; li.textContent = `And ${stats.leads.length - 50} more. Use Copy leads for the full list.`; ul.appendChild(li); }
+    $("copyLeads").disabled = !stats.leads.length;
+  }
+  $("refreshLive").addEventListener("click", loadLive);
+  $("copyLeads").addEventListener("click", async () => {
+    const csv = ["name,municipality,email,shared_at"].concat(stats.leads.map((l) =>
+      [l.name, l.municipality, l.email, new Date(l.at).toLocaleString()].map(API.csvCell).join(","))).join("\n");
+    const b = $("copyLeads");
+    try { await navigator.clipboard.writeText(csv); b.textContent = `Copied ${stats.leads.length}`; }
+    catch (e) { b.textContent = "Copy blocked"; }
+    setTimeout(() => (b.textContent = "Copy leads"), 2200);
+  });
+
   async function start() {
     if (!token) { $("loading").hidden = true; $("invalid").hidden = false; return; }
     try { state = await API.vendorGet(token); } catch (e) { state = null; }
@@ -167,6 +225,7 @@
     if (!state.short_name) $("short_name").value = state.company.slice(0, API.LIMITS.short_name);
     setThumb(state.logo_data);
     showStatus(); preview();
+    loadLive(); liveTimer = setInterval(() => { if (!document.hidden) loadLive(); }, 60000);
   }
 
   $("form").addEventListener("input", preview);

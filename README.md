@@ -1,14 +1,16 @@
 # OMAG 50 · Vendor Passport
 
-The digital vendor passport and daily raffles for OMAG's 50th anniversary conference. This first piece is
-**vendor intake**: each vendor fills in the card attendees see when they scan the vendor's booth, and OMAG staff
-review it.
+The digital vendor passport and daily raffles for OMAG's 50th anniversary conference.
 
-- `vendor.html?v=<token>`: the vendor's private page. A form with a live preview of their card. The same link
-  will later show their visit count and opted-in leads during the event.
-- `admin.html`: staff sign in, import vendors, copy the mail-merge list, review and approve cards, and lock
-  editing before the event.
-- `supabase/schema.sql`: tables, security rules and the two functions vendors call.
+- `vendor.html?v=<token>`: the vendor's private page. They fill in their card (with a live preview), and during
+  the event the same page shows their visit counts and the attendees who shared their contact.
+- `passport.html`: what every booth QR code opens. Stamps the attendee's passport and shows the vendor's card.
+  Before the event, or on a phone with no passport yet, it shows the card only.
+- `admin.html`: staff sign in, import vendors, copy the mail-merge list, review and approve cards, lock editing.
+- `signs.html` (admin): print one table tent per approved vendor, with its permanent QR code and six-letter code.
+- `draw.html` (admin): the daily drawing. Who qualified each day, flagged scans, a random draw with alternates,
+  adding a visit by hand, importing attendees, and the rules (booths per day, stamp days).
+- `supabase/schema.sql`: tables, security rules and the functions the public pages call.
 
 Static files only (GitHub Pages), with Supabase as the database. No build step.
 
@@ -44,6 +46,11 @@ Serve the folder over http for the best results (`npx serve .` or `python3 -m ht
 4. **Publish.** Push to `omag-web/vendor-passport` and turn on GitHub Pages (Settings → Pages → Deploy from branch,
    `main`, root). Set `VENDOR_PAGE_URL` in `config.js` if the vendor page lives at a different address.
 
+### Updating an existing database
+
+`schema.sql` is safe to run again. Running the current version on a database set up before December 2026 adds
+part 2 (booth codes, attendees, stamps) and gives every existing vendor a booth code. Nothing is deleted.
+
 ## Running intake
 
 1. **Import vendors** in `admin.html`: paste from Excel with the header row
@@ -68,12 +75,23 @@ Serve the folder over http for the best results (`npx serve .` or `python3 -m ht
 
 Vendor text is always displayed as plain text, never HTML.
 
+## Booths, stamps and the drawing
+
+- **Booth codes.** Every vendor gets a permanent six-character code (no 0/O or 1/I/L). The sign's QR code opens
+  `passport.html?b=CODE`, and the code is printed under it for typing in by hand. It is separate from the
+  vendor's private link, so a photo of a sign gives no one access to their page. Set `PASSPORT_URL` in
+  `config.js` before printing: signs can't be changed once printed.
+- **One stamp per booth per day** is a unique key in the database, so repeat scans can't add visits however
+  they arrive. Counts reset each day by date (Oklahoma time).
+- **Flagged scans.** Two different booths stamped closer together than the flag setting (20 seconds by default)
+  are kept but marked, for staff to check before announcing a winner.
+- **Stamp days.** Scans outside the listed days show the vendor card without stamping.
+- **Attendees** come from the registration export (Drawing page → Attendees). Each gets a private passport
+  token. A test passport link can be copied from the Drawing page.
+- **Manual backup.** Staff can add a verified visit on the Drawing page; it's marked "by hand".
+
 ## Still to build
 
-- Attendee passport (badge scan, booth stamps, Golden Passport)
-- Booth QR codes and the printable table tent, generated from `vendors`
-- Vendor live page (visit count, leads) on the same link
-- Daily eligibility list, frozen snapshot and big-screen drawing
-- Help desk tools (look up attendee, add a verified visit)
-
-The approved cards are already exposed as the `vendor_cards` view for the passport to read.
+- Matching the badge's existing QR code to an attendee (waiting on a sample badge scan and the export columns)
+- Moving the full prototype design onto `passport.html` (pass flip, big-screen drawing)
+- Frozen daily snapshot for the drawing and the big-screen display
