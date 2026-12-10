@@ -270,6 +270,7 @@
 <script src="js/card.js"></script>
 <script src="js/offline.js"></script>
 <script src="js/ics.js"></script>
+<script src="js/scan.js"></script>
 <script>
 {
   const API = window.PassportAPI, P = window.OMAG50, $ = (id) => document.getElementById(id);
@@ -538,12 +539,36 @@
       m.append(el("div", "kicker", "Your passport"), el("div", "nm", p.name));
       const ct = el("div", "ct"); ct.append(el("b", null, String(p.stamps.length)), document.createTextNode(p.open ? `of ${p.threshold} booths today` : "Stamps open on the conference days"));
       m.appendChild(ct); box.appendChild(m);
-      const a = el("a", "btn gold", "Open my passport"); a.href = "passport.html"; a.style.width = "100%"; a.style.marginTop = "14px"; box.appendChild(a);
+      box.appendChild(scanButton("Scan a booth", "booth"));
+      const a = el("a", "btn", "Open my passport"); a.href = "passport.html"; a.style.width = "100%"; a.style.marginTop = "10px"; box.appendChild(a);
     } else {
       const m = el("div", "banner");
-      m.textContent = "Your passport isn't on this phone yet. Stop by the registration desk and we'll get you started.";
-      box.appendChild(m);
+      m.textContent = "Your passport isn't on this phone yet. Scan the code on your badge to start, or stop by the registration desk.";
+      box.append(m, scanButton("Scan my badge", "badge"));
     }
+  }
+
+  // Scans inside the app, then hands the result to the passport page (same app, same storage).
+  function scanButton(label, wanted) {
+    const b = el("button", "btn gold", label); b.type = "button"; b.style.width = "100%"; b.style.marginTop = "14px"; b.style.minHeight = "54px";
+    b.addEventListener("click", async () => {
+      const t = await QRScan.open(wanted === "badge"
+        ? { title: "Scan your badge", hint: "Hold the QR code on your conference badge inside the frame." }
+        : { title: "Scan a booth", hint: "Hold the QR code on the vendor's table sign inside the frame." });
+      if (!t) return;
+      const f = QRScan.read(t);
+      const pass = (() => { try { return localStorage.getItem(PASS); } catch (e) { return null; } })();
+      if (f.pass) location.href = `passport.html?p=${encodeURIComponent(f.pass)}${f.booth ? "&b=" + encodeURIComponent(f.booth) : ""}`;
+      else if (f.booth && pass) location.href = `passport.html?b=${encodeURIComponent(f.booth)}`;
+      else showScanNote(f.booth ? "That's a booth sign. Scan the code on your badge first to set up your passport."
+        : wanted === "badge" ? "That code didn't set up a passport. Stop by the registration desk and we'll get you started."
+        : "That isn't a booth sign. Look for the OMAG 50 sign on the vendor's table.");
+    });
+    return b;
+  }
+  function showScanNote(text) {
+    let n = $("scanNote"); if (!n) { n = el("div", "banner"); n.id = "scanNote"; n.style.marginTop = "12px"; $("passBox").appendChild(n); }
+    n.textContent = text;
   }
 
   /* ---------- map (OKANA meeting level, drawn landscape and turned so the entrance is at the top) ---------- */
@@ -676,7 +701,7 @@
     }
     body.appendChild(ol);
     body.appendChild(el("p", "desc", isIOS
-      ? "Booth scans still open in Safari, where your passport is kept. The home screen icon is the quick way to the schedule, map and exhibitors. Nothing to download from an app store."
+      ? "Then open OMAG 50 from your home screen, go to Passport and tap Scan my badge once. Use Scan a booth in the app from then on: your phone's camera app opens booth signs in Safari instead. Nothing to download from an app store."
       : "Your passport and starred sessions come with you. Nothing to download from an app store."));
     const btns = el("div", "btns"); const close = el("button", "btn gold", "Done"); close.type = "button"; close.addEventListener("click", closeSheet); btns.appendChild(close);
     body.appendChild(btns); openSheet();

@@ -1,12 +1,13 @@
 // Keeps the attendee pages (app, passport, ballot) available without signal.
 // Always tries the network first, so a new deploy shows up right away; the saved
 // copy is used only when the network fails. Database calls are never cached.
-const CACHE = "omag50-pages-v2";
+const CACHE = "omag50-pages-v3";
 const PAGES = [
   "./", "index.html", "passport.html", "vote.html", "manifest.webmanifest",
-  "css/styles.css", "config.js", "js/api.js", "js/card.js", "js/agenda-seed.js", "js/offline.js", "js/ics.js",
+  "css/styles.css", "config.js", "js/api.js", "js/card.js", "js/agenda-seed.js", "js/offline.js", "js/ics.js", "js/scan.js",
   "assets/omag50-logo-light.webp", "assets/icons/icon-192.png", "assets/icons/apple-touch-icon.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0",
+  "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js",
 ];
 
 self.addEventListener("install", (e) => {
