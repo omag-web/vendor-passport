@@ -262,6 +262,7 @@
       if (r.visits >= threshold()) tg.appendChild(el("span", "tag " + (r.eligible ? "ok" : "out"), r.eligible ? "Qualified" : "Not eligible"));
       if (r.flagged) tg.appendChild(el("span", "tag flag", `${r.flagged} flagged`));
       if (r.staff_added) tg.appendChild(el("span", "tag staff", `${r.staff_added} by hand`));
+      if (r.offline) { const o = el("span", "tag staff", `${r.offline} sent later`); o.title = "Scanned without signal and sent when the phone reconnected, at the time it was scanned"; tg.appendChild(o); }
       const w = winners.find((x) => x.attendee_id === r.attendee_id);
       if (w) tg.appendChild(el("span", "tag ok", "Won" + (w.prize ? ": " + w.prize : "")));
       const t = el("button", "linkbtn", r.eligible ? "Can't win" : "Allow to win");

@@ -32,6 +32,8 @@
   .status { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; }
   .status .dot { width: 28px; height: 28px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: #fff; background: var(--gold); }
   .status.repeat .dot, .status.closed .dot { background: var(--slate); }
+  .status.saved .dot { background: var(--navy); }
+  .offline { font-size: 13px; color: var(--ink-2); background: #fbf7ee; border-radius: 14px; padding: 10px 14px; box-shadow: inset 0 0 0 1px rgba(168,130,63,.3); }
   .status.win { background: #fbf7ee; box-shadow: inset 0 0 0 1px rgba(168,130,63,.4); }
 
   .sheet { display: flex; flex-direction: column; gap: 12px; }
@@ -78,6 +80,7 @@
     <div class="dots" id="dots" aria-hidden="true"></div>
   </section>
 
+  <div class="offline" id="offline" hidden>No signal. Showing what's saved on this phone; new stamps send when you're back online.</div>
   <div class="status" id="status" hidden role="status"><span class="dot" id="statusDot">✓</span><span id="statusText"></span></div>
 
   <!-- the vendor sheet after a scan -->
@@ -121,9 +124,10 @@
 <script src="config.js"></script>
 <script src="js/api.js"></script>
 <script src="js/card.js"></script>
+<script src="js/offline.js"></script>
 <script>
 {
-  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const API = window.PassportAPI, O = window.PassportOffline, $ = (id) => document.getElementById(id);
   const PASS_KEY = "omag50-pass";
   const params = new URLSearchParams(location.search);
   const store = { get() { try { return localStorage.getItem(PASS_KEY); } catch (e) { return null; } },
@@ -137,17 +141,44 @@
   history.replaceState(null, "", location.pathname);   // a refresh never re-runs a scan
   if (!API.LIVE) $("demo").hidden = false;
 
-  let current = null, undoTimer = null;
+  let undoTimer = null;
 
-  function fail(msg) { $("error").textContent = msg; $("error").hidden = false; }
+  function fail(msg) { $("error").textContent = msg; $("error").hidden = !msg; }
   function status(kind, text) {
     const s = $("status"); s.className = "status " + kind; s.hidden = false;
-    $("statusDot").textContent = kind === "stamped" || kind === "win" ? "✓" : kind === "closed" ? "…" : "=";
+    $("statusDot").textContent = kind === "stamped" || kind === "win" || kind === "saved" ? "✓" : kind === "closed" ? "…" : "=";
     $("statusText").textContent = text;
   }
   function initials(name) { return (name || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(); }
+  const today = () => O.okDay();
 
-  function drawPass(p, count) {
+  /* ---------- the passport, live or from the copy on this phone ---------- */
+  // Adds scans still waiting to be sent, so the count is right while offline.
+  function withQueued(p) {
+    const day = today(), have = new Set(p.day === day ? p.stamps.map((s) => s.code) : []);
+    const stamps = p.day === day ? p.stamps.slice() : [];
+    O.queue.list(pass).filter((q) => q.day === day && !have.has(q.code)).forEach((q) => {
+      const c = O.cachedCard(q.code) || {};
+      stamps.push({ code: q.code, short_name: c.short_name || "Booth " + q.code, booth: c.booth, logo_data: c.logo_data, at: q.at, shared: q.share, waiting: true });
+    });
+    return { ...p, day, stamps };
+  }
+  async function getPassport() {
+    try {
+      const p = await API.passportGet(pass);
+      if (p) O.snapshot.set(pass, p);
+      $("offline").hidden = true;
+      return p ? withQueued(p) : null;
+    } catch (err) {
+      if (!O.isOffline(err)) throw err;
+      $("offline").hidden = false;
+      const snap = O.snapshot.get(pass);
+      return snap ? withQueued(snap) : { name: "Your passport", municipality: "", day: today(), open: true, threshold: 8, stamps: withQueued({ day: today(), stamps: [] }).stamps, unknown: true };
+    }
+  }
+
+  function drawPass(p) {
+    const count = p.stamps.length;
     $("pass").hidden = false;
     $("passName").textContent = p.name;
     $("passTown").textContent = p.municipality || "";
@@ -167,7 +198,7 @@
       li.textContent = p.open ? "No stamps yet today. Scan a booth sign to start." : "Stamps start on the first conference day.";
       ul.appendChild(li); return;
     }
-    for (const s of p.stamps.slice().reverse()) {
+    for (const s of p.stamps.slice().sort((a, b) => a.at.localeCompare(b.at)).reverse()) {
       const li = document.createElement("li");
       const b = document.createElement("span"); b.className = "badge";
       if (s.logo_data && /^data:image\/(png|jpeg|webp);base64,/.test(s.logo_data)) { const i = new Image(); i.src = s.logo_data; i.alt = ""; b.appendChild(i); }
@@ -175,44 +206,69 @@
       const t = document.createElement("div");
       const n = document.createElement("div"); n.className = "nm"; n.textContent = s.short_name;
       const sub = document.createElement("div"); sub.className = "sub";
-      sub.textContent = [s.booth ? "Booth " + s.booth : null, new Date(s.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), s.shared ? "Contact shared" : null].filter(Boolean).join(" · ");
+      sub.textContent = [s.booth ? "Booth " + s.booth : null, new Date(s.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        s.waiting ? "Saved, sends when you have signal" : null, s.shared ? "Contact shared" : null].filter(Boolean).join(" · ");
       t.append(n, sub); li.append(b, t); ul.appendChild(li);
     }
   }
 
   async function showPassport() {
     $("sheet").hidden = true;
-    const p = await API.passportGet(pass);
+    const p = await getPassport();
     if (!p) { store.clear(); pass = null; return showNoPass(); }
-    current = p;
-    drawPass(p, p.stamps.length); drawList(p);
+    drawPass(p); drawList(p);
     if (p.stamps.length >= p.threshold) status("win", "You're in today's drawing. Keep visiting booths: everyone's welcome.");
     $("codeForm").hidden = $("codeHint").hidden = $("signoutRow").hidden = $("appLink").hidden = false;
   }
+  async function refreshQuiet() { try { const p = await getPassport(); if (p) { drawPass(p); drawList(p); } } catch (e) { /* keep what's showing */ } }
 
   function showNoPass() {
     $("pass").hidden = $("today").hidden = $("signoutRow").hidden = true;
     $("nopass").hidden = false;
   }
 
+  /* ---------- scanning ---------- */
   async function scan(c) {
-    $("error").hidden = true; $("status").hidden = true; clearInterval(undoTimer);
+    fail(""); $("status").hidden = true; clearInterval(undoTimer);
     let r;
     try { r = await API.passportStamp(pass, c); }
-    catch (err) { fail(err.message); return showPassport(); }
-    const p = await API.passportGet(pass); current = p;
-    drawPass(p, r.count); drawList(p);
-    const left = r.threshold - r.count;
-    if (r.status === "stamped") status(r.count >= r.threshold ? "win" : "stamped",
-      r.count >= r.threshold ? (r.count === r.threshold ? `That's ${r.threshold} booths! You're in today's drawing.` : `Stamped. ${r.count} booths today, and you're in the drawing.`)
-                             : `Stamped. ${left} more ${left === 1 ? "booth" : "booths"} for today's drawing.`);
+    catch (err) {
+      if (O.isOffline(err)) return scanOffline(c);
+      fail(err.message); return showPassport();
+    }
+    const p = await getPassport();
+    drawPass(p); drawList(p);
+    const count = p.stamps.length, left = r.threshold - count;
+    if (r.status === "stamped") status(count >= r.threshold ? "win" : "stamped",
+      count >= r.threshold ? (count === r.threshold ? `That's ${r.threshold} booths! You're in today's drawing.` : `Stamped. ${count} booths today, and you're in the drawing.`)
+                           : `Stamped. ${left} more ${left === 1 ? "booth" : "booths"} for today's drawing.`);
     else if (r.status === "repeat") status("repeat", "Already stamped today. Repeat visits don't add to your count.");
     else status("closed", "Stamps open on the conference days. Here's who you'll find at this booth.");
-    showSheet(r.card, r.status);
+    showSheet(r.card);
     const mine = p.stamps.find((s) => s.code === r.card.code);
     $("shareRow").hidden = !mine;
     $("share").setAttribute("aria-checked", String(Boolean(mine && mine.shared)));
-    if (r.status === "stamped") startUndo(r.card.code);
+    if (r.status === "stamped") startUndo(r.card.code, false);
+  }
+
+  // No signal: keep the scan on this phone with its time, and send it later.
+  async function scanOffline(c) {
+    const snap = O.snapshot.get(pass), day = today();
+    const already = (snap && snap.day === day && snap.stamps.some((s) => s.code === c)) || O.queue.has(pass, c, day);
+    if (!already) O.queue.add(pass, c);
+    const p = await getPassport();
+    drawPass(p); drawList(p);
+    if (already) status("repeat", "Already stamped today. Repeat visits don't add to your count.");
+    else {
+      const left = p.threshold - p.stamps.length;
+      status("saved", `No signal, so this stamp is saved on your phone. It counts as soon as you have signal${left > 0 ? `. ${left} more ${left === 1 ? "booth" : "booths"} for today's drawing.` : "."}`);
+    }
+    const card = O.cachedCard(c) || { code: c, short_name: "Booth " + c, blurb: "Vendor details show when you're back online." };
+    showSheet({ ...card, code: c });
+    $("shareRow").hidden = false;
+    const q = O.queue.list(pass).find((x) => x.code === c && x.day === day);
+    $("share").setAttribute("aria-checked", String(Boolean(q && q.share)));
+    if (!already) startUndo(c, true);
   }
 
   function showSheet(c) {
@@ -221,11 +277,13 @@
     $("card").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function startUndo(c) {
+  function startUndo(c, saved) {
     let left = 5; const u = $("undo"); u.hidden = false; u.disabled = false; u.textContent = `Undo (${left})`;
     u.onclick = async () => {
       clearInterval(undoTimer); u.disabled = true;
-      const ok = await API.passportUndo(pass, c);
+      let ok = false;
+      if (saved && O.queue.has(pass, c, today())) { O.queue.remove(pass, c, today()); ok = true; }
+      else { try { ok = await API.passportUndo(pass, c); } catch (e) { ok = false; } }
       await showPassport(); status("repeat", ok ? "Stamp removed." : "That stamp can't be undone now.");
     };
     undoTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(undoTimer); u.hidden = true; } else u.textContent = `Undo (${left})`; }, 1000);
@@ -235,10 +293,10 @@
     const on = $("share").getAttribute("aria-checked") !== "true";
     const c = $("card").dataset.code;
     $("share").setAttribute("aria-checked", String(on));
-    try { if (!(await API.passportShare(pass, c, on))) throw new Error("No stamp to attach this to."); await showPassportQuiet(); }
-    catch (err) { $("share").setAttribute("aria-checked", String(!on)); fail("Couldn't update: " + err.message); }
+    if (O.queue.has(pass, c, today())) { O.queue.update(pass, c, today(), { share: on }); return refreshQuiet(); }
+    try { if (!(await API.passportShare(pass, c, on))) throw new Error("No stamp to attach this to."); await refreshQuiet(); }
+    catch (err) { $("share").setAttribute("aria-checked", String(!on)); fail(O.isOffline(err) ? "No signal right now. Try again in a moment." : "Couldn't update: " + err.message); }
   });
-  async function showPassportQuiet() { const p = await API.passportGet(pass); if (p) drawList(p); }
   $("done").addEventListener("click", () => { clearInterval(undoTimer); $("undo").hidden = true; $("status").hidden = true; showPassport(); scrollTo({ top: 0, behavior: "smooth" }); });
   $("codeForm").addEventListener("submit", (e) => {
     e.preventDefault(); const c = $("codeIn").value.trim().toUpperCase();
@@ -251,15 +309,45 @@
   const render = VendorCard.renderCard;
   VendorCard.renderCard = (host, v) => { render(host, v); host.dataset.code = v.code || ""; };
 
+  /* ---------- sending saved scans ---------- */
+  async function sendSaved() {
+    if (!pass || !O.queue.list(pass).length) return;
+    const r = await O.sync(API, pass);
+    if (r.sent || r.dropped.length) {
+      if (r.dropped.length) fail(`${r.dropped.length === 1 ? "A saved stamp" : r.dropped.length + " saved stamps"} couldn't be added: ${r.dropped[0].reason}`);
+      if (r.sent && $("status").hidden === false && $("statusText").textContent.startsWith("No signal")) status("stamped", "You're back online. Your saved stamps are in.");
+      await refreshQuiet();
+    }
+  }
+  addEventListener("online", sendSaved);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sendSaved(); });
+  setInterval(() => { if (!document.hidden) sendSaved(); }, 20000);
+
+  // Keep vendor cards on the phone, so a booth still shows its card without signal.
+  async function saveCards() {
+    try {
+      const vendors = await API.vendorDirectory();
+      let c = {}; try { c = JSON.parse(localStorage.getItem("omag50-cache")) || {}; } catch (e) {}
+      localStorage.setItem("omag50-cache", JSON.stringify({ ...c, vendors, at: Date.now() }));
+    } catch (e) { /* offline or private mode */ }
+  }
+
   (async () => {
     try {
       if (!pass) {
         showNoPass();
-        if (code) { const c = await API.boothCard(code); if (c) { status("closed", "Here's who you'll find at this booth."); showSheet(c); $("done").hidden = true; } else fail("That booth code isn't active."); }
-      } else if (code) await scan(code);
-      else await showPassport();
+        if (code) {
+          let c = null;
+          try { c = await API.boothCard(code); } catch (err) { if (!O.isOffline(err)) throw err; c = O.cachedCard(code); }
+          if (c) { status("closed", "Here's who you'll find at this booth."); showSheet(c); $("done").hidden = true; } else fail("That booth code isn't active.");
+        }
+      } else {
+        await sendSaved();
+        if (code) await scan(code); else await showPassport();
+      }
     } catch (err) { fail("Something went wrong: " + err.message); }
     $("loading").hidden = true;
+    saveCards();
   })();
 }
 </script>

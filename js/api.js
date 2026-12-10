@@ -64,6 +64,7 @@
     passportGet: async (pass) => must(await client().rpc("passport_get", { p_pass: pass })),
     passportStamp: async (pass, code) => must(await client().rpc("passport_stamp", { p_pass: pass, p_code: code })),
     passportUndo: async (pass, code) => must(await client().rpc("passport_undo", { p_pass: pass, p_code: code })),
+    passportStampAt: async (pass, code, at) => must(await client().rpc("passport_stamp_at", { p_pass: pass, p_code: code, p_at: at })),
     passportShare: async (pass, code, on) => must(await client().rpc("passport_share", { p_pass: pass, p_code: code, p_share: on })),
     vendorStats: async (token) => must(await client().rpc("vendor_stats", { p_token: token })),
 
@@ -198,6 +199,8 @@
     status: v.status, locked,
   });
   const wait = (x) => new Promise((r) => setTimeout(() => r(x), 250));
+  // Demo mode has no network, so it pretends to fail like one when the browser is offline.
+  const net = () => { if (typeof navigator !== "undefined" && navigator.onLine === false) throw new TypeError("Failed to fetch"); };
 
   const demo = {
     vendorGet: async (token) => { const db = load(); const v = db.vendors.find((x) => x.token === token); return wait(v ? pub(v, db.locked) : null); },
@@ -239,7 +242,7 @@
 
     boothCard: async (code) => { const v = load().vendors.find((x) => x.booth_code === String(code).trim().toUpperCase() && x.status === "approved"); return wait(v ? card(v) : null); },
     passportGet: async (pass) => {
-      const db = load(), a = db.attendees.find((x) => x.pass_token === pass); if (!a) return wait(null);
+      net(); const db = load(), a = db.attendees.find((x) => x.pass_token === pass); if (!a) return wait(null);
       const d = localDay();
       return wait({ name: a.name, municipality: a.municipality, day: d, open: db.settings.stamp_days.includes(d), threshold: db.settings.threshold,
         stamps: db.stamps.filter((s) => s.attendee_id === a.id && s.event_day === d).map((s) => {
@@ -248,7 +251,7 @@
         }) });
     },
     passportStamp: async (pass, code) => {
-      const db = load(), d = localDay(), a = db.attendees.find((x) => x.pass_token === pass);
+      net(); const db = load(), d = localDay(), a = db.attendees.find((x) => x.pass_token === pass);
       if (!a) throw new Error("This passport isn't recognized. Scan your badge again.");
       const v = db.vendors.find((x) => x.booth_code === String(code).trim().toUpperCase() && x.status === "approved");
       if (!v) throw new Error("That booth code isn't active.");
@@ -273,9 +276,32 @@
       store(db); return before !== db.stamps.length;
     },
     passportShare: async (pass, code, on) => {
-      const db = load(), d = localDay(), a = db.attendees.find((x) => x.pass_token === pass), v = db.vendors.find((x) => x.booth_code === code);
+      net(); const db = load(), d = localDay(), a = db.attendees.find((x) => x.pass_token === pass), v = db.vendors.find((x) => x.booth_code === code);
       const s = a && v && db.stamps.find((x) => x.attendee_id === a.id && x.vendor_id === v.id && x.event_day === d);
       if (s) { s.shared_contact = on; store(db); } return Boolean(s);
+    },
+    passportStampAt: async (pass, code, at) => {
+      net();
+      const db = load(), a = db.attendees.find((x) => x.pass_token === pass);
+      if (!a) throw new Error("This passport isn't recognized. Scan your badge again.");
+      const v = db.vendors.find((x) => x.booth_code === String(code).trim().toUpperCase() && x.status === "approved");
+      if (!v) throw new Error("That booth code isn't active.");
+      const t = Date.parse(at);
+      if (!(t <= Date.now() + 120000)) throw new Error("That saved scan has the wrong time on it. Check the phone's clock, or visit the help desk.");
+      if (t < Date.now() - 6 * 3600000) throw new Error("That saved scan is too old to count. Visit the help desk if it should.");
+      const d = localDay(new Date(t));
+      let status = "closed";
+      if (db.settings.stamp_days.includes(d)) {
+        const mine = db.stamps.filter((s) => s.attendee_id === a.id && s.event_day === d);
+        if (mine.some((s) => s.vendor_id === v.id)) status = "repeat";
+        else {
+          db.stamps.push({ attendee_id: a.id, vendor_id: v.id, event_day: d, stamped_at: new Date(t).toISOString(), source: "offline",
+            synced_at: new Date().toISOString(), shared_contact: false,
+            flagged: mine.some((s) => Math.abs(Date.parse(s.stamped_at) - t) < db.settings.flag_seconds * 1000) });
+          status = "stamped"; store(db);
+        }
+      }
+      return wait({ status, day: d, count: db.stamps.filter((s) => s.attendee_id === a.id && s.event_day === d).length });
     },
     vendorStats: async (token) => {
       const db = load(), v = db.vendors.find((x) => x.token === token); if (!v) return wait(null);
@@ -301,8 +327,8 @@
       db.stamps.filter((s) => s.event_day === day).forEach((s) => {
         const a = db.attendees.find((x) => x.id === s.attendee_id); if (!a) return;
         const r = by[a.id] = by[a.id] || { event_day: day, attendee_id: a.id, reg_id: a.reg_id, name: a.name, municipality: a.municipality,
-          eligible: a.eligible, visits: 0, flagged: 0, staff_added: 0, last_stamp: null };
-        r.visits++; if (s.flagged) r.flagged++; if (s.source === "staff") r.staff_added++;
+          eligible: a.eligible, visits: 0, flagged: 0, staff_added: 0, last_stamp: null, offline: 0 };
+        r.visits++; if (s.flagged) r.flagged++; if (s.source === "staff") r.staff_added++; if (s.source === "offline") r.offline++;
         if (!r.last_stamp || s.stamped_at > r.last_stamp) r.last_stamp = s.stamped_at;
       });
       return wait(Object.values(by).sort((a, b) => b.visits - a.visits));

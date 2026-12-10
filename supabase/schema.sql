@@ -250,7 +250,8 @@ with (security_invoker = true) as
          count(*)::int                           as visits,
          count(*) filter (where s.flagged)::int  as flagged,
          count(*) filter (where s.source = 'staff')::int as staff_added,
-         max(s.stamped_at)                       as last_stamp
+         max(s.stamped_at)                       as last_stamp,
+         count(*) filter (where s.source = 'offline')::int as offline
   from public.stamps s join public.attendees a on a.id = s.attendee_id
   group by s.event_day, a.id;
 
@@ -614,3 +615,66 @@ revoke all on function public.ballot_vote(text, uuid)    from public;
 grant execute on function public.ballot_is_open()        to anon, authenticated;
 grant execute on function public.ballot_get(text)        to anon, authenticated;
 grant execute on function public.ballot_vote(text, uuid) to anon, authenticated;
+
+
+-- ===========================================================================
+-- PART 6 · Scans made without signal
+-- Added Dec 2026. Safe to re-run. A phone with no connection saves each scan
+-- with its time and sends it later; this accepts it at that time, within limits.
+-- ===========================================================================
+
+alter table public.stamps add column if not exists synced_at timestamptz;   -- when a saved scan arrived
+alter table public.stamps drop constraint if exists stamps_source_check;
+alter table public.stamps add constraint stamps_source_check check (source in ('scan', 'staff', 'offline'));
+
+-- Daily totals now also count scans that arrived later from a phone that was offline.
+create or replace view public.daily_counts
+with (security_invoker = true) as
+  select s.event_day, a.id as attendee_id, a.reg_id, a.name, a.municipality, a.eligible,
+         count(*)::int                           as visits,
+         count(*) filter (where s.flagged)::int  as flagged,
+         count(*) filter (where s.source = 'staff')::int as staff_added,
+         max(s.stamped_at)                       as last_stamp,
+         count(*) filter (where s.source = 'offline')::int as offline
+  from public.stamps s join public.attendees a on a.id = s.attendee_id
+  group by s.event_day, a.id;
+
+-- A scan saved on the phone. p_at is when it was scanned (the phone's clock).
+-- Limits: no more than 2 minutes in the future (clock drift), no more than 6 hours
+-- old, and it counts on the day it was scanned, by that day's rules.
+create or replace function public.passport_stamp_at(p_pass text, p_code text, p_at timestamptz)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare a public.attendees; v public.vendors; d date; n int; is_flagged boolean; result text;
+begin
+  select * into a from public.attendees where pass_token = p_pass;
+  if not found then raise exception 'This passport isn''t recognized. Scan your badge again.'; end if;
+  select * into v from public.vendors where booth_code = upper(btrim(p_code)) and status = 'approved';
+  if not found then raise exception 'That booth code isn''t active.'; end if;
+  if p_at is null or p_at > now() + interval '2 minutes' then
+    raise exception 'That saved scan has the wrong time on it. Check the phone''s clock, or visit the help desk.';
+  end if;
+  if p_at < now() - interval '6 hours' then
+    raise exception 'That saved scan is too old to count. Visit the help desk if it should.';
+  end if;
+  d := (p_at at time zone 'America/Chicago')::date;
+
+  if not (public.setting('stamp_days') ? d::text) then
+    result := 'closed';
+  else
+    select exists (select 1 from public.stamps
+      where attendee_id = a.id and event_day = d and vendor_id <> v.id
+        and abs(extract(epoch from (stamped_at - p_at))) < (public.setting('flag_seconds'))::text::int)
+      into is_flagged;
+    insert into public.stamps (attendee_id, vendor_id, event_day, stamped_at, source, synced_at, flagged)
+      values (a.id, v.id, d, p_at, 'offline', now(), is_flagged)
+      on conflict (attendee_id, vendor_id, event_day) do nothing;
+    get diagnostics n = row_count;
+    result := case when n = 1 then 'stamped' else 'repeat' end;
+  end if;
+
+  return json_build_object('status', result, 'day', d,
+    'count', (select count(*) from public.stamps where attendee_id = a.id and event_day = d));
+end $$;
+
+revoke all on function public.passport_stamp_at(text, text, timestamptz) from public;
+grant execute on function public.passport_stamp_at(text, text, timestamptz) to anon, authenticated;
