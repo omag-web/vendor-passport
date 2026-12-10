@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawing screen · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  html, body { height: 100%; background: #131f31; overflow: hidden; }
+  body { color: #fff; cursor: default; }
+  .stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 6vh 6vw;
+    background: radial-gradient(120% 120% at 50% 40%, #25385a, #1b2a40 55%, #131f31); }
+  .frame { position: absolute; inset: 2.4vh 2.4vw; border: 1px solid rgba(217,191,140,.35); border-radius: 2vh; pointer-events: none; }
+  .frame::after { content: ""; position: absolute; inset: .8vh; border: 1px solid rgba(217,191,140,.15); border-radius: 1.4vh; }
+  .logo { position: absolute; top: 5vh; left: 4.6vw; height: 14vh; width: auto; opacity: .95; }
+  .kicker2 { font-size: clamp(12px, 1.4vw, 22px); letter-spacing: .28em; text-transform: uppercase; color: var(--gold-hi); }
+  .view { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .view[hidden] { display: none; }
+
+  /* idle */
+  .big { font: 400 clamp(90px, 22vh, 260px)/1 var(--serif); margin: 2vh 0 0; font-variant-numeric: tabular-nums; }
+  .under { font-size: clamp(18px, 2.4vw, 36px); color: rgba(255,255,255,.8); margin-top: 1vh; }
+  .won { margin-top: 5vh; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2vh 2.4vw; max-width: 80vw; }
+  .won span { font-size: clamp(14px, 1.5vw, 24px); color: rgba(255,255,255,.7); }
+  .won b { color: var(--gold-hi); font-weight: 500; }
+
+  /* the reel */
+  .prize { font: 400 clamp(28px, 4.6vw, 72px)/1.05 var(--serif); margin: 1.6vh 0 4vh; max-width: 80vw; }
+  .window { position: relative; height: 22vh; width: min(80vw, 1400px); overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+  .reel { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+  .reel div { height: 22vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .reel b { font: 400 clamp(44px, 9vh, 130px)/1 var(--serif); font-weight: 400; white-space: nowrap; }
+  .reel span { font-size: clamp(16px, 2.2vw, 32px); color: rgba(255,255,255,.65); margin-top: 1vh; }
+  .rule { display: flex; align-items: center; justify-content: center; gap: 2vw; margin-top: 4vh; color: var(--gold-hi); }
+  .rule i { height: 1px; width: 0; background: var(--gold-hi); transition: width 1.2s var(--ease); }
+  .rule.on i { width: 14vw; }
+  .rule b { font-size: clamp(14px, 1.6vw, 26px); letter-spacing: .3em; text-transform: uppercase; font-weight: 500; opacity: 0; transition: opacity .8s .4s; }
+  .rule.on b { opacity: 1; }
+  .pool { position: absolute; bottom: 5vh; left: 0; right: 0; font-size: clamp(13px, 1.3vw, 20px); color: rgba(255,255,255,.55); }
+  .hint { position: absolute; bottom: 1vh; right: 2vw; font-size: 12px; color: rgba(255,255,255,.3); }
+  @media (prefers-reduced-motion: reduce) { .rule i, .rule b { transition: none; } }
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <div class="frame" aria-hidden="true"></div>
+  <img class="logo" src="assets/omag50-logo.webp" alt="OMAG 50">
+
+  <section class="view" id="idle">
+    <div class="kicker2">Vendor Passport · <span id="dayName">Today</span></div>
+    <div class="big" id="qual">0</div>
+    <div class="under" id="qualText">passports qualified for today's drawing</div>
+    <div class="won" id="wonToday"></div>
+  </section>
+
+  <section class="view" id="draw" hidden aria-live="polite">
+    <div class="kicker2">Vendor Passport drawing</div>
+    <div class="prize" id="prize"></div>
+    <div class="window" aria-hidden="true"><div class="reel" id="reel"></div></div>
+    <p class="sr" id="winnerSr"></p>
+    <div class="rule" id="rule"><i></i><b id="ruleText">Winner</b><i></i></div>
+    <div class="pool" id="poolLine"></div>
+  </section>
+
+  <p class="view" id="signin" hidden>Sign in on the <a href="admin.html" style="color: var(--gold-hi)">admin page</a> on this computer first, then reopen this screen.</p>
+  <span class="hint" id="hint">F for full screen</span>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/offline.js"></script>
+<script>
+{
+  const API = window.PassportAPI, O = window.PassportOffline, $ = (id) => document.getElementById(id);
+  const REEL_MS = 5200, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let shownId = null, settings = {};
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const show = (id) => ["idle", "draw", "signin"].forEach((v) => ($(v).hidden = v !== id));
+
+  /* ---------- between drawings: how many qualified, what's been won ---------- */
+  async function idle() {
+    const day = (settings.stamp_days || []).includes(O.okDay()) ? O.okDay() : ((settings.screen && settings.screen.day) || O.okDay());
+    const t = Number(settings.threshold) || 8;
+    try {
+      const [rows, won] = await Promise.all([API.dailyCounts(day), API.listWinners(day)]);
+      const n = rows.filter((r) => r.visits >= t && r.eligible).length;
+      $("qual").textContent = n;
+      $("qualText").textContent = `${n === 1 ? "passport has" : "passports have"} ${t} or more booths today`;
+      $("dayName").textContent = new Date(day + "T12:00:00").toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+      const w = $("wonToday"); w.textContent = "";
+      won.forEach((x) => { const s = el("span"); s.append(el("b", null, x.prize || "Prize"), document.createTextNode(` · ${x.name}`)); w.appendChild(s); });
+    } catch (e) { /* keep the last numbers */ }
+  }
+
+  /* ---------- a drawing: spin through names, land on the winner ---------- */
+  function play(s) {
+    show("draw");
+    $("prize").textContent = s.prize || "Today's prize";
+    $("poolLine").textContent = s.pool ? `Drawn at random from ${s.pool} qualified ${s.pool === 1 ? "passport" : "passports"}` : "";
+    const rule = $("rule"); rule.classList.remove("on");
+    $("ruleText").textContent = s.state === "awarded" && s.alternate ? "Winner (alternate)" : "Winner";
+    const reel = $("reel"); reel.textContent = "";
+    // spin when the screen first sees a new drawing; a reload long after just shows the result
+    const fresh = s.state === "draw" && !reduce && Math.abs(Date.now() - s.at) < 60000;
+    const names = fresh ? (s.reel || []).concat([s.winner]) : [s.winner];
+    names.forEach((n) => { const d = el("div"); d.append(el("b", null, n.name), el("span", null, n.town || "")); reel.appendChild(d); });
+    const h = reel.firstElementChild.offsetHeight, end = -(names.length - 1) * h;
+    reel.style.transition = "none"; reel.style.transform = "translateY(0)";
+    $("winnerSr").textContent = "";
+    if (names.length === 1) { reel.style.transform = `translateY(${end}px)`; reveal(s); return; }
+    const left = REEL_MS;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      reel.style.transition = `transform ${left}ms cubic-bezier(.12,.6,.12,1)`;
+      reel.style.transform = `translateY(${end}px)`;
+    }));
+    setTimeout(() => reveal(s), left);
+  }
+  function reveal(s) {
+    if (shownId !== s.id) return;
+    $("rule").classList.add("on");
+    $("winnerSr").textContent = `Winner: ${s.winner.name}, ${s.winner.town || ""}`;
+  }
+
+  async function tick() {
+    try { settings = await API.getSettings(); } catch (e) { return; }
+    const s = settings.screen || { state: "idle" };
+    if (s.state === "idle" || !s.winner) {
+      if (shownId !== "idle") { shownId = "idle"; show("idle"); idle(); }
+      return;
+    }
+    if (s.id !== shownId) { shownId = s.id; play(s); }
+  }
+
+  (async () => {
+    const me = await API.currentAdmin();
+    if (!me || me.notAdmin) { show("signin"); return; }
+    await tick(); await idle();
+    setInterval(tick, 1000);
+    setInterval(() => { if (shownId === "idle") idle(); }, 15000);
+  })();
+
+  addEventListener("keydown", (e) => {
+    if (e.key === "f" || e.key === "F") { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }
+  });
+  document.addEventListener("fullscreenchange", () => ($("hint").hidden = Boolean(document.fullscreenElement)));
+}
+</script>
+</body>
+</html>

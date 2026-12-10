@@ -107,6 +107,7 @@
       if (!gone.length) throw new Error("Nothing was deleted. Check that this account is on the admins list.");
     },
     vendorDirectory: async () => must(await client().rpc("vendor_directory")),
+    winnersPublic: async () => must(await client().rpc("winners_public")),
 
     // Innovation Challenge ballot
     ballotGet: async (pass) => must(await client().rpc("ballot_get", { p_pass: pass || null })),
@@ -385,6 +386,14 @@
     },
     clearVotes: async () => { const db = load(); db.ballot.votes = []; store(db); return wait(); },
     setBallot: async (state, closesAt) => { const db = load(); db.ballot.state = state; db.ballot.closes_at = closesAt || null; store(db); return wait(); },
+    winnersPublic: async () => {
+      const db = load();
+      const short = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]; };
+      return wait(db.winners.slice().sort((a, b) => b.event_day.localeCompare(a.event_day) || a.drawn_at.localeCompare(b.drawn_at)).map((w) => {
+        const a = db.attendees.find((x) => x.id === w.attendee_id) || {};
+        return { day: w.event_day, prize: w.prize, town: a.municipality, name: short(a.name) };
+      }));
+    },
     vendorDirectory: async () => wait(load().vendors.filter((v) => v.status === "approved").map(card)
       .sort((a, b) => (a.short_name || "").toLowerCase().localeCompare((b.short_name || "").toLowerCase()))),
 

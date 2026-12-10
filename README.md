@@ -16,6 +16,10 @@ The digital vendor passport and daily raffles for OMAG's 50th anniversary confer
   optional timer. Staff enter finalists, open and close voting, watch results (numbers can be hidden), show the
   voting QR full screen, enter paper ballots by registration number, and clear practice votes. The app shows a
   "Voting is open" banner to anyone who hasn't voted.
+- `screen.html` (admin, on the projector at the daily closings): shows how many passports qualified and the
+  prizes won so far; when staff click Draw on the Drawing page, names spin and land on the winner, and
+  awarding the prize (to the winner or an alternate who's present) updates it. Press F for full screen. Winners
+  also appear in the app's Passport tab as first name and last initial (`winners_public`).
 - **Without signal:** `sw.js` keeps a copy of the attendee pages on the phone (the network is always tried
   first, so deploys show up at once). A scan with no signal is saved on the phone with its time
   (`js/offline.js`) and sent when the phone reconnects, through `passport_stamp_at`, which accepts it at the

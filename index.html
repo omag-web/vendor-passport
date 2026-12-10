@@ -86,6 +86,11 @@
   .mini .nm { font: 400 30px/1.05 var(--serif); }
   .mini .ct { margin-top: 16px; font-size: 14px; color: rgba(255,255,255,.75); }
   .mini .ct b { font: 400 46px/1 var(--serif); color: #fff; margin-right: 6px; }
+  .wday { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 14px 2px 6px; }
+  .wlist { list-style: none; margin: 0; padding: 4px 0; border-radius: 20px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); }
+  .wlist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; font-size: 14px; }
+  .wlist li + li { border-top: 1px solid var(--line); }
+  .wlist b { font: 400 18px var(--serif); font-weight: 400; } .wlist span { color: var(--ink-2); text-align: right; }
   .steps { list-style: none; counter-reset: s; margin: 18px 0; padding: 0; display: grid; gap: 10px; }
   .steps li { counter-increment: s; display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
   .steps li::before { content: counter(s); flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; font: 400 16px var(--serif); }
@@ -169,6 +174,10 @@
       <li><span>Your passport starts fresh each morning, so you can enter every day.</span></li>
     </ol>
     <p class="note">Winners must be present at the closing to win. One prize per person per day. OMAG staff and vendors can't win.</p>
+    <div id="winBox" hidden>
+      <h2 style="margin: 26px 0 10px">Winners</h2>
+      <div id="winList"></div>
+    </div>
   </section>
 </div>
 
@@ -375,7 +384,22 @@
   }
 
   /* ---------- passport ---------- */
+  async function renderWinners() {
+    let list = [];
+    try { list = await API.winnersPublic(); } catch (e) { return; }
+    const host = $("winList"); host.textContent = "";
+    $("winBox").hidden = !list.length;
+    [...new Set(list.map((w) => w.day))].forEach((d) => {
+      const day = P.days.find((x) => x.date === d);
+      host.appendChild(el("div", "wday", day ? `${day.name}, June ${Number(d.slice(8))}` : d));
+      const ul = el("ul", "wlist");
+      list.filter((w) => w.day === d).forEach((w) => { const li = el("li"); li.append(el("b", null, w.prize || "Prize"), el("span", null, [w.name, w.town].filter(Boolean).join(", "))); ul.appendChild(li); });
+      host.appendChild(ul);
+    });
+  }
+
   async function renderPassport() {
+    renderWinners();
     const box = $("passBox"); box.textContent = "";
     const pass = (() => { try { return localStorage.getItem(PASS); } catch (e) { return null; } })();
     let p = null;

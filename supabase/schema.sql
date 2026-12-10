@@ -678,3 +678,24 @@ end $$;
 
 revoke all on function public.passport_stamp_at(text, text, timestamptz) from public;
 grant execute on function public.passport_stamp_at(text, text, timestamptz) to anon, authenticated;
+
+
+-- ===========================================================================
+-- PART 7 · Winners in the app
+-- Added Dec 2026. Safe to re-run. Prize and winner, shown as first name and last
+-- initial with their city or town, the same as announced on stage.
+-- ===========================================================================
+
+create or replace function public.winners_public()
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object(
+           'day', w.event_day, 'prize', w.prize, 'town', a.municipality,
+           'name', n.parts[1] || case when array_length(n.parts, 1) > 1
+                                       then ' ' || left(n.parts[array_length(n.parts, 1)], 1) || '.' else '' end)
+         order by w.event_day desc, w.drawn_at), '[]'::json)
+  from public.winners w
+  join public.attendees a on a.id = w.attendee_id
+  cross join lateral (select regexp_split_to_array(btrim(a.name), '\s+') as parts) n;
+$$;
+revoke all on function public.winners_public() from public;
+grant execute on function public.winners_public() to anon, authenticated;
