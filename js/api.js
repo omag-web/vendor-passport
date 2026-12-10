@@ -108,6 +108,13 @@
     },
     vendorDirectory: async () => must(await client().rpc("vendor_directory")),
     winnersPublic: async () => must(await client().rpc("winners_public")),
+    listPaths: async () => must(await client().from("paths").select("*").order("sort").order("name")),
+    savePath: async (row) => {
+      const { id, ...rest } = row;
+      const q = id ? client().from("paths").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", id) : client().from("paths").insert(rest);
+      return must(await q.select().single());
+    },
+    deletePath: async (id) => must(await client().from("paths").delete().eq("id", id)),
 
     // Innovation Challenge ballot
     ballotGet: async (pass) => must(await client().rpc("ballot_get", { p_pass: pass || null })),
@@ -169,6 +176,7 @@
     ].map(([reg_id, name, municipality, email], i) => ({ id: "att-" + i, reg_id, name, municipality, email, eligible: true, pass_token: "pass" + reg_id }));
     db.stamps = db.stamps || [];
     db.winners = db.winners || [];
+    db.paths = db.paths || [];
     db.ballot = db.ballot || { state: "setup", closes_at: null, finalists: [], votes: [] };
     if (!db.sessions && window.OMAG50) {   // pages without the program list leave it to fill later
       const seedRows = window.OMAG50.seed;
@@ -386,6 +394,17 @@
     },
     clearVotes: async () => { const db = load(); db.ballot.votes = []; store(db); return wait(); },
     setBallot: async (state, closesAt) => { const db = load(); db.ballot.state = state; db.ballot.closes_at = closesAt || null; store(db); return wait(); },
+    listPaths: async () => {
+      const db = load(), admin = Boolean(sessionStorage.getItem(KEY + "-admin"));
+      return wait(db.paths.filter((x) => admin || x.published).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)));
+    },
+    savePath: async (row) => {
+      const db = load(); let x;
+      if (row.id) { x = db.paths.find((y) => y.id === row.id); Object.assign(x, row, { updated_at: new Date().toISOString() }); }
+      else { x = { id: "path-" + Math.random().toString(36).slice(2), sort: 0, session_ids: [], published: false, description: null, ...row }; db.paths.push(x); }
+      store(db); return wait(x);
+    },
+    deletePath: async (id) => { const db = load(); db.paths = db.paths.filter((x) => x.id !== id); store(db); return wait(); },
     winnersPublic: async () => {
       const db = load();
       const short = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]; };

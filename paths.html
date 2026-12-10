@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suggested paths · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1280px; }
+  .grow { flex: 1 1 auto; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } }
+  .plist { list-style: none; margin: 0 0 12px; padding: 6px 0; border-radius: 20px; background: var(--white); box-shadow: 0 0 0 1px var(--line); }
+  .plist li + li { border-top: 1px solid var(--line); }
+  .plist button { width: 100%; text-align: left; border: 0; background: none; padding: 12px 16px; cursor: pointer; font: inherit; color: inherit; }
+  .plist button[aria-current=true] { background: #fbf7ee; }
+  .plist .nm { font-weight: 600; } .sub { font-size: 12px; color: var(--ink-3); }
+  .day { margin-top: 18px; }
+  .day h3 { font: 400 22px var(--serif); margin: 0 0 6px; }
+  .pick { display: grid; grid-template-columns: 24px 120px minmax(0, 1fr); gap: 10px; align-items: start; padding: 9px 6px; border-top: 1px solid var(--line); cursor: pointer; }
+  .pick input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--navy); }
+  .pick .time { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .pick .t { font-weight: 500; } .pick .warn { color: var(--bad); font-size: 12px; }
+  .tdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--paper); margin-bottom: 16px; font-size: 14px; }
+  .sw { width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 3px; background: #e4e2dc; cursor: pointer; display: flex; flex: none; }
+  .sw span { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .25s var(--spring); }
+  .sw[aria-checked=true] { background: var(--navy); } .sw[aria-checked=true] span { transform: translateX(20px); }
+  .summary { font-size: 14px; color: var(--ink-2); margin: 4px 0 0; }
+  .confirm { margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: #fdf3f2; box-shadow: inset 0 0 0 1px rgba(180,35,42,.25); }
+  .confirm p { margin: 0 0 10px; font-size: 14px; color: #7c1a1f; }
+  .btn.del { color: var(--bad); } .btn.del-go { background: var(--bad); color: #fff; box-shadow: none; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
+    <div><div class="kicker">Conference app · Admin</div><h1>Suggested paths</h1></div>
+    <span class="grow"></span>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html" aria-current="page">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html">Help desk</a><a href="ballot.html">Ballot</a></nav>
+  </header>
+
+  <p class="muted" id="loading">Loading…</p>
+  <section class="main" id="app" hidden>
+    <div>
+      <ul class="plist" id="plist"></ul>
+      <button class="btn gold small" id="addBtn">Add a path</button>
+      <p class="sub" style="margin-top: 14px">A path is a suggested three-day route for one audience, such as police chiefs or HR directors. Attendees see shown paths on the Schedule tab and can add every session in one tap.</p>
+    </div>
+    <div class="panel" id="editor"><p class="muted" style="margin: 0">Pick a path, or add one.</p></div>
+  </section>
+  <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only.</p>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/agenda-seed.js"></script>
+<script src="js/api.js"></script>
+<script>
+{
+  const API = window.PassportAPI, P = window.OMAG50, $ = (id) => document.getElementById(id);
+  const PICKABLE = ["session", "lab"];
+  let paths = [], sessions = [], current = null;
+  if (!API.LIVE) $("demo").hidden = false;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function toast(msg) {
+    const t = $("toast"); t.textContent = "";
+    const c = el("span", "chip"); c.appendChild(el("span", "dot", "✓")); c.appendChild(document.createTextNode(msg)); t.appendChild(c);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.textContent = ""), 2600);
+  }
+  const fmt = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}${h < 12 ? " am" : " pm"}`; };
+  const trackOf = (n) => P.tracks.find((t) => t.name === n);
+  const overlaps = (a, b) => a.day === b.day && a.starts < b.ends && b.starts < a.ends;
+
+  function summary(ids) {
+    const chosen = sessions.filter((s) => ids.includes(s.id));
+    return P.days.map((d) => `${d.short} ${chosen.filter((s) => s.day === d.date).length}`).join(" · ") + ` (${chosen.length} in all)`;
+  }
+
+  function renderList() {
+    const ul = $("plist"); ul.textContent = ""; ul.hidden = !paths.length;
+    paths.forEach((p) => {
+      const li = el("li"), b = el("button"); b.type = "button"; b.setAttribute("aria-current", String(current && current.id === p.id));
+      b.append(el("div", "nm", p.name), el("div", "sub", `${p.published ? "Shown" : "Hidden"} · ${summary(p.session_ids || [])}`));
+      b.addEventListener("click", () => { current = { ...p, session_ids: [...(p.session_ids || [])] }; renderList(); renderEditor(); });
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
+
+  function renderEditor() {
+    const ed = $("editor"); ed.textContent = "";
+    if (!current) { const p = el("p", "muted", "Pick a path, or add one."); p.style.margin = 0; ed.appendChild(p); return; }
+    const c = current;
+    const form = el("form"); form.noValidate = true; ed.appendChild(form);
+    const sw = el("div", "switchrow"); const swL = el("span"); swL.append(el("b", null, "Show in the app"), el("br"), el("span", "sub", "Hidden paths are only seen here."));
+    const swB = el("button", "sw"); swB.type = "button"; swB.setAttribute("role", "switch"); swB.setAttribute("aria-label", "Show in the app"); swB.appendChild(el("span"));
+    const syncSw = () => swB.setAttribute("aria-checked", String(Boolean(c.published))); syncSw();
+    swB.addEventListener("click", () => { c.published = !c.published; syncSw(); });
+    sw.append(swL, swB); form.appendChild(sw);
+
+    const f1 = el("div", "field"); const l1 = el("label", null, "Name"); l1.htmlFor = "p_name";
+    const i1 = el("input"); i1.id = "p_name"; i1.type = "text"; i1.maxLength = 60; i1.value = c.name || ""; i1.placeholder = "e.g. Police chiefs";
+    const e1 = el("span", "err"); f1.append(l1, i1, e1); form.appendChild(f1);
+    const f2 = el("div", "field"); const l2 = el("label", null, "Who it's for"); l2.htmlFor = "p_desc";
+    const i2 = el("input"); i2.id = "p_desc"; i2.type = "text"; i2.maxLength = 240; i2.value = c.description || ""; i2.placeholder = "One line, e.g. Law enforcement leaders and their command staff";
+    f2.append(l2, i2); form.appendChild(f2);
+    const sum = el("p", "summary"); form.appendChild(sum);
+
+    const picks = el("div"); form.appendChild(picks);
+    const draw = () => {
+      picks.textContent = ""; sum.textContent = "Sessions: " + summary(c.session_ids);
+      const chosen = sessions.filter((s) => c.session_ids.includes(s.id));
+      P.days.forEach((d) => {
+        const list = sessions.filter((s) => s.day === d.date && PICKABLE.includes(s.kind));
+        if (!list.length) return;
+        const box = el("div", "day"); box.appendChild(el("h3", null, `${d.name} · ${d.theme}`));
+        list.forEach((s) => {
+          const row = el("label", "pick");
+          const cb = el("input"); cb.type = "checkbox"; cb.checked = c.session_ids.includes(s.id);
+          cb.addEventListener("change", () => { c.session_ids = cb.checked ? c.session_ids.concat(s.id) : c.session_ids.filter((x) => x !== s.id); draw(); });
+          const t = el("div"); const tt = el("div", "t");
+          const tr = trackOf(s.track); if (tr) { const dot = el("span", "tdot"); dot.style.background = tr.color; tt.appendChild(dot); }
+          tt.appendChild(document.createTextNode(s.title)); t.appendChild(tt);
+          t.appendChild(el("div", "sub", [s.kind === "lab" ? "Risk Lab" : s.track, s.room, s.speakers, s.published ? null : "hidden in the app"].filter(Boolean).join(" · ")));
+          const clash = cb.checked && chosen.find((o) => o.id !== s.id && overlaps(o, s));
+          if (clash) t.appendChild(el("div", "warn", `Overlaps with "${clash.title}"`));
+          row.append(cb, el("span", "time", `${fmt(s.starts)}–${fmt(s.ends)}`), t);
+          box.appendChild(row);
+        });
+        picks.appendChild(box);
+      });
+      if (!picks.children.length) picks.appendChild(el("p", "muted", "No sessions or Risk Labs on the schedule yet. Add them on the Schedule page first."));
+    };
+    draw();
+
+    const btns = el("div", "bar"); btns.style.marginTop = "18px";
+    const save = el("button", "btn gold", "Save"); save.type = "submit";
+    const del = el("button", "btn small del", "Delete"); del.type = "button"; del.hidden = !c.id;
+    btns.append(save, el("span", "grow"), del); form.appendChild(btns);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); e1.textContent = "";
+      if (!i1.value.trim()) { e1.textContent = "Add a name."; i1.focus(); return; }
+      try {
+        const saved = await API.savePath({ ...(c.id ? { id: c.id } : { sort: paths.length + 1 }), name: i1.value.trim(), description: i2.value.trim() || null,
+          session_ids: c.session_ids, published: Boolean(c.published) });
+        paths = paths.filter((x) => x.id !== saved.id).concat(saved).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+        current = { ...saved, session_ids: [...(saved.session_ids || [])] }; renderList(); renderEditor(); toast("Saved");
+      } catch (err) { toast("Couldn't save: " + err.message); }
+    });
+    del.addEventListener("click", () => {
+      if (ed.querySelector(".confirm")) return;
+      const box = el("div", "confirm"); box.appendChild(el("p", null, `Delete "${c.name}"? Sessions stay on the schedule; only the path goes.`));
+      const b = el("div", "bar"); const go = el("button", "btn small del-go", "Delete path"); go.type = "button";
+      const no = el("button", "btn small", "Cancel"); no.type = "button"; no.addEventListener("click", () => box.remove());
+      go.addEventListener("click", async () => {
+        try { await API.deletePath(c.id); paths = paths.filter((x) => x.id !== c.id); current = null; renderList(); renderEditor(); toast("Deleted"); }
+        catch (err) { toast("Couldn't delete: " + err.message); }
+      });
+      b.append(go, no); box.appendChild(b); form.appendChild(box);
+    });
+  }
+
+  $("addBtn").addEventListener("click", () => { current = { name: "", description: "", session_ids: [], published: false }; renderList(); renderEditor(); $("p_name").focus(); });
+
+  (async () => {
+    const me = await API.currentAdmin();
+    if (!me || me.notAdmin) { location.href = "admin.html"; return; }
+    [paths, sessions] = await Promise.all([API.listPaths(), API.listSessions()]);
+    $("loading").hidden = true; $("app").hidden = false;
+    renderList(); renderEditor();
+  })();
+}
+</script>
+</body>
+</html>
