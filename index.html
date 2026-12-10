@@ -246,10 +246,16 @@
     });
   }
 
+  // Tracks that still have no session in a breakout block (sessions start when the block starts).
+  const openTracks = (s, all) => P.tracks.filter((t) =>
+    !all.some((x) => x.kind === "session" && x.day === s.day && x.starts === s.starts && x.track === t.name));
+
   function visible(s, all) {
     if (s.kind === "block") {
-      // a breakout block shows only until its sessions are added
-      if (all.some((x) => x.kind === "session" && x.day === s.day && x.starts === s.starts)) return false;
+      // a breakout block lists the tracks whose sessions aren't in the app yet, and goes once all are
+      const open = openTracks(s, all);
+      if (!open.length) return false;
+      if (P.tracks.some((t) => t.name === filter) && !open.some((t) => t.name === filter)) return false;
     }
     if (filter === "all") return true;
     if (filter === "mine") return stars.has(s.id) || (SHARED.includes(s.kind) && !s.track && s.kind !== "challenge" && s.kind !== "evening");
@@ -291,7 +297,7 @@
     b.appendChild(el("div", "meta", [`${fmtAmPm(s.starts)}–${fmtAmPm(s.ends)}`, s.room, s.speakers].filter(Boolean).join(" · ")));
     if (s.kind === "block") {
       const ul = el("ul", "rooms");
-      P.tracks.filter((x) => filter === "all" || filter === "mine" || x.name === filter).forEach((x) => {
+      openTracks(s, sessions).filter((x) => filter === "all" || filter === "mine" || x.name === filter).forEach((x) => {
         const li = el("li"); const d = el("span", "tdot"); d.style.background = x.color;
         li.append(d, document.createTextNode(`${x.name} · ${x.room}`)); ul.appendChild(li);
       });
@@ -323,7 +329,7 @@
     body.appendChild(facts);
     if (s.kind === "block") {
       const ul = el("ul", "rooms"); ul.style.fontSize = "15px"; ul.style.margin = "0 0 16px";
-      P.tracks.forEach((x) => { const li = el("li"); const dd = el("span", "tdot"); dd.style.background = x.color; li.append(dd, document.createTextNode(`${x.name} in ${x.room}`)); ul.appendChild(li); });
+      openTracks(s, sessions).forEach((x) => { const li = el("li"); const dd = el("span", "tdot"); dd.style.background = x.color; li.append(dd, document.createTextNode(`${x.name} in ${x.room}`)); ul.appendChild(li); });
       body.appendChild(ul);
     }
     if (s.description) body.appendChild(el("p", "desc", s.description));
