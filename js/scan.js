@@ -24,6 +24,8 @@
   .qrscan button { margin-top: 18px; min-height: 48px; padding: 0 28px; border-radius: 24px; border: 0; background: #fff; color: #131416; font: 600 16px Inter, system-ui, sans-serif; cursor: pointer; }`;
 
   function open({ title = "Scan", hint = "" } = {}) {
+    // Inside the iPhone/iPad app: the phone's own scanner (native/shell/native.js).
+    if (window.RoadAheadNative) return window.RoadAheadNative.scan(hint || title);
     return new Promise(async (resolve) => {
       if (!document.getElementById("qrscan-css")) { const st = document.createElement("style"); st.id = "qrscan-css"; st.textContent = css; document.head.appendChild(st); }
       const wrap = document.createElement("div"); wrap.className = "qrscan"; wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-modal", "true"); wrap.setAttribute("aria-label", title);
