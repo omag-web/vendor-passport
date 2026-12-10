@@ -24,6 +24,8 @@ The digital vendor passport and daily raffles for OMAG's 50th anniversary confer
   first, so deploys show up at once). A scan with no signal is saved on the phone with its time
   (`js/offline.js`) and sent when the phone reconnects, through `passport_stamp_at`, which accepts it at the
   scanned time if that's no more than 6 hours old and not in the future. The Drawing page tags these "sent later".
+- **Add to calendar** (`js/ics.js`): My schedule exports starred sessions plus the keynotes and daily closings as
+  one calendar file; each session's details can add that one session. Times are written in Oklahoma time.
 - `paths.html` (admin, from the Schedule page): suggested paths, such as "Police chiefs". Tick the sessions and
   Risk Labs on each path (overlaps are flagged). Shown paths appear on the app's Schedule tab, where one tap adds
   the whole path to My schedule.
