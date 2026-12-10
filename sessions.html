@@ -48,11 +48,14 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="adminbar">
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html" aria-current="page">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html">Help desk</a><a href="ballot.html">Ballot</a><a href="wall-moderate.html">Wall</a></nav>
+    <span class="grow"></span>
+    <button type="button" class="btn small" data-signout>Sign out</button>
+  </div>
   <header class="brand">
     <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
     <div><div class="kicker">Conference app · Admin</div><h1>Schedule</h1></div>
-    <span class="grow"></span>
-    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html" aria-current="page">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html">Help desk</a><a href="ballot.html">Ballot</a><a href="wall-moderate.html">Wall</a></nav>
   </header>
 
   <p class="muted" id="loading">Loading…</p>
@@ -302,6 +305,13 @@
     render();
   })();
 }
+</script>
+<script>
+  // Sign out from the staff bar (same on every staff page)
+  document.querySelector("[data-signout]").addEventListener("click", async () => {
+    try { await (window.PassportAPI || window.WallAPI).signOut(); } catch (e) {}
+    location.href = "admin.html";
+  });
 </script>
 </body>
 </html>
