@@ -233,11 +233,6 @@
       <li><span>Your passport starts fresh each morning, so you can enter every day.</span></li>
     </ol>
     <p class="note">Winners must be present at the closing to win. One prize per person per day. OMAG staff and vendors can't win.</p>
-    <div class="getapp" id="remBox">
-      <h2>Drawing reminders</h2>
-      <p id="remText">Add each day's drawing to your phone's calendar, with an alert before visits stop counting and another before the drawing.</p>
-      <button type="button" class="btn gold" id="remBtn">Add drawing reminders</button>
-    </div>
     <div class="getapp" id="appBox" hidden>
       <h2>Put OMAG 50 on your home screen</h2>
       <p>One tap to the schedule, map and exhibitors, full screen, even with weak signal.</p>
@@ -666,19 +661,6 @@
     openSheet();
   }
   $("vendMap").addEventListener("click", () => { mapFocus = "Sunset Ballroom"; });
-
-  /* ---------- drawings: each day's closing session (or anything on the schedule that mentions a drawing) ---------- */
-  const CUTOFF = 60; // visits stop counting this many minutes before each drawing
-  const drawings = () => sessions.filter((s) => s.kind === "closing" || /drawing/i.test(`${s.title} ${s.description || ""}`))
-    .sort((a, b) => (a.day + a.starts).localeCompare(b.day + b.starts));
-  $("remBtn").addEventListener("click", () => {
-    const list = drawings().map((s) => ({ ...s, id: s.id + "-drawing", title: "OMAG 50 passport drawing",
-      description: `${s.title}. Booth visits stop counting ${CUTOFF} minutes before the drawing. You must be present to win.`,
-      alarms: [{ before: CUTOFF + 15, text: `Passport visits stop counting in 15 minutes` }, { before: 10, text: `Passport drawing in 10 minutes in ${s.room || "the closing session"}` }] }));
-    if (!list.length) return;
-    OMAG50Calendar.download(list, "OMAG50-drawings.ics", "OMAG 50 drawings");
-    $("remBtn").textContent = "Added. Check your calendar";
-  });
 
   /* ---------- add to home screen ---------- */
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
