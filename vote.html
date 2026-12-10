@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vote · Municipal Innovation Challenge · OMAG 50</title>
+<meta name="theme-color" content="#f6f5f1">
+<link rel="icon" href="assets/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .col { max-width: 480px; margin: 0 auto; padding: 18px 18px 48px; display: flex; flex-direction: column; gap: 16px; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .top img { width: 76px; height: auto; }
+  h1 { font-size: 38px; }
+  .lead { margin: -6px 0 0; color: var(--ink-2); font-size: 15px; }
+  .clock { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 6px 14px; border-radius: 16px; background: var(--navy); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .opts { display: flex; flex-direction: column; gap: 10px; }
+  .opt { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 18px; border-radius: 22px; border: 0; cursor: pointer; font: inherit; color: inherit;
+    background: var(--white); box-shadow: 0 0 0 1px var(--line); transition: box-shadow .2s, transform .2s var(--spring); }
+  .opt:active { transform: scale(.985); }
+  .opt .mark { width: 28px; height: 28px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-3); display: flex; align-items: center; justify-content: center; }
+  .opt[aria-checked=true] { box-shadow: 0 0 0 2px var(--navy); }
+  .opt[aria-checked=true] .mark { background: var(--navy); box-shadow: none; }
+  .opt[aria-checked=true] .mark::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+  .opt .nm { font: 400 26px/1.1 var(--serif); }
+  .opt .pj { font-size: 14px; color: var(--ink-2); margin-top: 2px; }
+  .opt[disabled] { cursor: default; }
+  .opt.mine { box-shadow: 0 0 0 2px var(--gold); }
+  .opt.mine .mark { background: var(--gold); box-shadow: none; }
+  .opt.mine .mark::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+  .done { text-align: center; padding: 26px 18px; border-radius: 24px; background: var(--navy); color: #fff; }
+  .done b { display: block; font: 400 34px/1.1 var(--serif); margin-bottom: 6px; }
+  .done span { color: rgba(255,255,255,.75); font-size: 15px; }
+  .fine { font-size: 12px; color: var(--ink-3); text-align: center; margin: 0; }
+  #castBtn { width: 100%; }
+</style>
+</head>
+<body>
+<main class="col">
+  <div class="top">
+    <a href="./#schedule" aria-label="OMAG 50 app"><img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="76" height="59"></a>
+    <div class="kicker" style="margin: 0">Innovation Challenge</div>
+  </div>
+  <h1>Pick the winner</h1>
+  <p class="lead" id="lead">Three member municipalities pitch projects that reduce risk. Your vote helps choose who receives the $10,000 award.</p>
+  <span class="clock" id="clock" hidden></span>
+  <div class="banner" id="msg" hidden></div>
+  <div class="banner bad" id="err" hidden role="alert"></div>
+  <div class="opts" id="opts" role="radiogroup" aria-label="Finalists"></div>
+  <button class="btn gold" id="castBtn" hidden disabled>Cast my vote</button>
+  <div class="done" id="done" hidden><b>Your vote is in</b><span id="doneText"></span></div>
+  <p class="fine">One vote per registered attendee. Votes can't be changed once cast. The winner is announced at the lunch.</p>
+  <p class="demo" id="demo" hidden>Demo mode: open ballot.html to add finalists and open voting.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const PASS_KEY = "omag50-pass";
+  const params = new URLSearchParams(location.search);
+  const read = () => { try { return localStorage.getItem(PASS_KEY); } catch (e) { return null; } };
+  if (params.get("p")) { try { localStorage.setItem(PASS_KEY, params.get("p")); } catch (e) {} history.replaceState(null, "", location.pathname); }
+  const pass = params.get("p") || read();
+  if (!API.LIVE) $("demo").hidden = false;
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  let state = null, choice = null, clockTimer = null, sending = false;
+
+  function say(text) { $("msg").textContent = text; $("msg").hidden = !text; }
+  function fail(text) { $("err").textContent = text; $("err").hidden = !text; }
+
+  function render() {
+    const s = state, v = s.voter, opts = $("opts");
+    opts.textContent = ""; fail("");
+    $("castBtn").hidden = true; $("done").hidden = true; say("");
+    const canVote = s.state === "open" && v && v.eligible && !v.voted_for;
+
+    if (!pass || !v) say("Your passport isn't on this phone yet. Stop by the registration desk and we'll set you up, then scan the voting code again.");
+    else if (!v.eligible) say("OMAG staff and vendors can't vote in the Innovation Challenge. Thanks for being here.");
+    else if (s.state === "setup") say("Voting opens during Thursday's Innovation Challenge lunch, after the three pitches. Keep this page open: it updates on its own.");
+    else if (s.state === "closed" && !v.voted_for) say("Voting has closed. The winner is announced at the lunch.");
+
+    s.finalists.forEach((f) => {
+      const b = el("button", "opt"); b.type = "button"; b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(choice === f.id));
+      if (v && v.voted_for === f.id) b.classList.add("mine");
+      b.disabled = !canVote;
+      const t = el("span"); t.appendChild(el("div", "nm", f.name)); if (f.project) t.appendChild(el("div", "pj", f.project));
+      b.append(el("span", "mark"), t);
+      b.addEventListener("click", () => { choice = f.id; render(); });
+      opts.appendChild(b);
+    });
+    if (canVote && s.finalists.length) {
+      $("castBtn").hidden = false; $("castBtn").disabled = !choice || sending;
+      $("castBtn").textContent = choice ? `Vote for ${s.finalists.find((f) => f.id === choice).name}` : "Pick a finalist";
+    }
+    if (v && v.voted_for) {
+      const f = s.finalists.find((x) => x.id === v.voted_for);
+      $("done").hidden = false; $("doneText").textContent = f ? `You voted for ${f.name}.` : "Thanks for voting.";
+    }
+
+    clearInterval(clockTimer); $("clock").hidden = true;
+    if (s.state === "open" && s.closes_at) {
+      const tick = () => {
+        const left = Math.max(0, Math.round((Date.parse(s.closes_at) - Date.now()) / 1000));
+        $("clock").hidden = false; $("clock").textContent = `Voting closes in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+        if (!left) { clearInterval(clockTimer); load(); }
+      };
+      tick(); clockTimer = setInterval(tick, 1000);
+    }
+  }
+
+  async function load() {
+    try { state = await API.ballotGet(pass); render(); }
+    catch (err) { fail("Couldn't load the ballot. Check your connection and try again."); }
+  }
+
+  $("castBtn").addEventListener("click", async () => {
+    if (!choice || sending) return;
+    sending = true; $("castBtn").disabled = true; $("castBtn").textContent = "Sending…";
+    try {
+      const r = await API.ballotVote(pass, choice);
+      state.voter.voted_for = r.voted_for;
+      if (r.status === "already") say("You had already voted. Your first vote is the one that counts.");
+      sending = false; render();
+    } catch (err) { sending = false; render(); fail(err.message); }
+  });
+
+  // stay current: voting opening or closing shows up without a reload
+  setInterval(() => { if (!document.hidden && !sending && !(state && state.voter && state.voter.voted_for)) load(); }, 10000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  load();
+}
+</script>
+</body>
+</html>

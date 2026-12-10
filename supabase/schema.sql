@@ -525,3 +525,92 @@ returns json language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.vendor_directory() from public;
 grant execute on function public.vendor_directory() to anon, authenticated;
+
+
+-- ===========================================================================
+-- PART 5 · Innovation Challenge ballot
+-- Added Dec 2026. Safe to re-run. One vote per eligible attendee, only while
+-- staff have voting open (ballot.html).
+-- ===========================================================================
+
+insert into public.settings (key, value) values
+  ('ballot_state', '"setup"'::jsonb),      -- setup | open | closed
+  ('ballot_closes_at', 'null'::jsonb)      -- optional end time while open
+on conflict (key) do nothing;
+
+create table if not exists public.ballot_finalists (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (char_length(name) between 1 and 80),     -- the municipality
+  project     text check (project is null or char_length(project) <= 140),
+  sort        int not null default 0,
+  created_at  timestamptz not null default now()
+);
+
+-- The primary key is the rule: one vote per attendee.
+create table if not exists public.ballot_votes (
+  attendee_id uuid primary key references public.attendees(id) on delete cascade,
+  finalist_id uuid not null references public.ballot_finalists(id) on delete cascade,
+  voted_at    timestamptz not null default now(),
+  source      text not null default 'phone' check (source in ('phone', 'paper')),
+  entered_by  text
+);
+
+alter table public.ballot_finalists enable row level security;
+alter table public.ballot_votes     enable row level security;
+drop policy if exists "admins manage finalists" on public.ballot_finalists;
+create policy "admins manage finalists" on public.ballot_finalists
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "admins manage votes" on public.ballot_votes;
+create policy "admins manage votes" on public.ballot_votes
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.ballot_is_open()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.setting('ballot_state') = '"open"'::jsonb
+     and (public.setting('ballot_closes_at') is null or public.setting('ballot_closes_at') = 'null'::jsonb
+          or now() < (public.setting('ballot_closes_at') #>> '{}')::timestamptz);
+$$;
+
+-- What the vote page shows. p_pass may be null (no passport on this phone).
+create or replace function public.ballot_get(p_pass text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare a public.attendees; mine uuid; st text;
+begin
+  st := case when public.ballot_is_open() then 'open'
+             when public.setting('ballot_state') = '"setup"'::jsonb then 'setup' else 'closed' end;
+  if p_pass is not null then
+    select * into a from public.attendees where pass_token = p_pass;
+    if found then select finalist_id into mine from public.ballot_votes where attendee_id = a.id; end if;
+  end if;
+  return json_build_object(
+    'state', st,
+    'closes_at', case when st = 'open' then public.setting('ballot_closes_at') #>> '{}' end,
+    'finalists', coalesce((select json_agg(json_build_object('id', id, 'name', name, 'project', project) order by sort, name)
+                           from public.ballot_finalists), '[]'::json),
+    'voter', case when a.id is null then null
+                  else json_build_object('name', a.name, 'eligible', a.eligible, 'voted_for', mine) end);
+end $$;
+
+-- Cast a vote. Returns 'voted' or 'already' (with the earlier choice); errors otherwise.
+create or replace function public.ballot_vote(p_pass text, p_finalist uuid)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare a public.attendees; n int; mine uuid;
+begin
+  select * into a from public.attendees where pass_token = p_pass;
+  if not found then raise exception 'This passport isn''t recognized. Stop by the registration desk.'; end if;
+  if not a.eligible then raise exception 'OMAG staff and vendors can''t vote in the Innovation Challenge.'; end if;
+  if not public.ballot_is_open() then raise exception 'Voting is closed.'; end if;
+  if not exists (select 1 from public.ballot_finalists where id = p_finalist) then raise exception 'Pick one of the finalists.'; end if;
+  insert into public.ballot_votes (attendee_id, finalist_id) values (a.id, p_finalist)
+    on conflict (attendee_id) do nothing;
+  get diagnostics n = row_count;
+  select finalist_id into mine from public.ballot_votes where attendee_id = a.id;
+  return json_build_object('status', case when n = 1 then 'voted' else 'already' end, 'voted_for', mine);
+end $$;
+
+revoke all on function public.ballot_is_open()           from public;
+revoke all on function public.ballot_get(text)           from public;
+revoke all on function public.ballot_vote(text, uuid)    from public;
+grant execute on function public.ballot_is_open()        to anon, authenticated;
+grant execute on function public.ballot_get(text)        to anon, authenticated;
+grant execute on function public.ballot_vote(text, uuid) to anon, authenticated;
