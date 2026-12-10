@@ -135,3 +135,18 @@ Vendor text is always displayed as plain text, never HTML.
 - Matching the badge's existing QR code to an attendee (waiting on a sample badge scan and the export columns)
 - Moving the full prototype design onto `passport.html` (pass flip, big-screen drawing)
 - Frozen daily snapshot for the drawing and the big-screen display
+
+## OMAG 50 Wall (shout-outs on the TV screens)
+
+Lives in `wall/`. Same Supabase project and staff logins as everything else; run
+`supabase/schema.sql` part 9 once.
+
+| Page | Who | Address |
+| --- | --- | --- |
+| `wall/` | Attendees post a shout-out or photo (the QR on the TV points here) | https://omag50.vercel.app/wall/ |
+| `wall/moderate.html` | Staff approve, reject, remove (any account on the admins list) | https://omag50.vercel.app/wall/moderate.html |
+| `wall/wall.html` | The TV page. Add it to ProPresenter as a web page | https://omag50.vercel.app/wall/wall.html |
+
+Add `?clear=1` to the TV address to use ProPresenter's background, `?fs=0` to hide the full-screen button.
+Wording, timing and the flagged-word list are in `wall/config.js`. Every post waits for a person to approve it;
+posts with a photo, a link or a flagged word are never approved by "Approve all unflagged".

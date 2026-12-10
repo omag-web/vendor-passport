@@ -725,3 +725,87 @@ drop policy if exists "anyone reads published paths" on public.paths;
 create policy "anyone reads published paths" on public.paths
   for select to anon, authenticated using (published);
 grant select on public.paths to anon, authenticated;
+
+
+-- ===========================================================================
+-- PART 9 · OMAG 50 Wall (shout-outs and photos on the TV screens)
+-- Added Dec 2026. Safe to re-run. Anyone can send a post; it waits until a
+-- staff member (anyone on the admins list) approves it. The TV page only ever
+-- sees approved posts.
+-- ===========================================================================
+
+create table if not exists public.wall_posts (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null default '' check (char_length(name) <= 40),
+  org         text not null default '' check (char_length(org) <= 60),
+  message     text not null default '' check (char_length(message) <= 200),
+  image_data  text check (image_data is null or (char_length(image_data) <= 900000
+                and image_data ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')),
+  status      text not null default 'pending'
+                check (status in ('pending', 'approved', 'rejected', 'removed')),
+  created_at  timestamptz not null default now(),
+  approved_at timestamptz,
+  approved_by text,
+  check (message <> '' or image_data is not null)
+);
+create index if not exists wall_posts_status_idx on public.wall_posts (status, approved_at desc);
+
+alter table public.wall_posts enable row level security;
+drop policy if exists "admins manage wall posts" on public.wall_posts;
+create policy "admins manage wall posts" on public.wall_posts
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Send a post from a phone. Returns 'ok' or 'busy'.
+create or replace function public.wall_post(p_name text, p_org text, p_message text, p_image text)
+returns text language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.wall_posts where status = 'pending') >= 500 then
+    return 'busy';
+  end if;
+  insert into public.wall_posts (name, org, message, image_data)
+  values (left(btrim(coalesce(p_name, '')), 40), left(btrim(coalesce(p_org, '')), 60),
+          btrim(coalesce(p_message, '')), nullif(p_image, ''));
+  return 'ok';
+end $$;
+
+-- Approved posts for the TV page, newest first, without the photos (each photo
+-- is fetched once with wall_image so the screen isn't downloading them every few seconds).
+create or replace function public.wall_feed(p_limit int default 60)
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object(
+           'id', id, 'name', name, 'org', org, 'message', message,
+           'has_image', image_data is not null, 'approved_at', approved_at)
+         order by approved_at desc), '[]'::json)
+  from (select * from public.wall_posts where status = 'approved'
+        order by approved_at desc limit least(greatest(coalesce(p_limit, 60), 1), 200)) w;
+$$;
+
+-- One photo. The public gets photos of approved posts only; staff get any.
+create or replace function public.wall_image(p_id uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select image_data from public.wall_posts
+  where id = p_id and (status = 'approved' or public.is_admin());
+$$;
+
+-- The moderation page's lists, also without the photos.
+create or replace function public.wall_admin_list(p_status text, p_limit int default 200)
+returns json language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Not on the admins list'; end if;
+  return (select coalesce(json_agg(json_build_object(
+           'id', id, 'name', name, 'org', org, 'message', message,
+           'has_image', image_data is not null, 'created_at', created_at, 'approved_at', approved_at)
+         order by case when p_status = 'approved' then approved_at end desc, created_at), '[]'::json)
+    from (select * from public.wall_posts where status = p_status
+          order by case when p_status = 'approved' then approved_at end desc nulls last, created_at
+          limit least(greatest(coalesce(p_limit, 200), 1), 500)) w);
+end $$;
+
+revoke all on function public.wall_post(text, text, text, text) from public;
+revoke all on function public.wall_feed(int) from public;
+revoke all on function public.wall_image(uuid) from public;
+revoke all on function public.wall_admin_list(text, int) from public;
+grant execute on function public.wall_post(text, text, text, text) to anon, authenticated;
+grant execute on function public.wall_feed(int) to anon, authenticated;
+grant execute on function public.wall_image(uuid) to anon, authenticated;
+grant execute on function public.wall_admin_list(text, int) to authenticated;
