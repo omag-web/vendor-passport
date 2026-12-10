@@ -45,6 +45,27 @@
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .panel h2 { margin-bottom: 6px; }
   .panel > .muted { margin: 0 0 14px; font-size: 14px; }
+  .rule-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .rule-row:first-of-type { border-top: 0; }
+  .rule-row.stack { flex-direction: column; align-items: stretch; gap: 10px; }
+  .rule-k { font-weight: 500; font-size: 14px; }
+  .stepper { display: flex; align-items: center; flex: none; border-radius: 22px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+  .stepper button { width: 40px; height: 40px; border: 0; background: none; font: 500 20px var(--sans); color: var(--ink); cursor: pointer; border-radius: 20px; }
+  .stepper button:hover { background: var(--white); }
+  .stepper button:disabled { opacity: .3; cursor: default; }
+  .stepper output { min-width: 30px; text-align: center; font: 400 24px var(--serif); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .daychip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 14px; border-radius: 18px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; }
+  .daychip.today { background: #fbf7ee; box-shadow: inset 0 0 0 1px rgba(168,130,63,.45); }
+  .daychip button { width: 28px; height: 28px; border-radius: 14px; border: 0; background: none; cursor: pointer; color: var(--ink-3); font-size: 16px; line-height: 1; }
+  .daychip button:hover { background: var(--white); color: var(--bad); }
+  .testday { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; padding: 12px 14px; border-radius: 16px; background: var(--paper); cursor: pointer; }
+  .testday > span { display: flex; flex-direction: column; font-size: 14px; }
+  .testday.on { background: #fbf7ee; box-shadow: inset 0 0 0 1px rgba(168,130,63,.45); }
+  .sw { width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 3px; background: #e4e2dc; cursor: pointer; display: flex; flex: none; }
+  .sw span { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .25s var(--spring); }
+  .sw[aria-checked=true] { background: var(--navy); }
+  .sw[aria-checked=true] span { transform: translateX(20px); }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
   @media (max-width: 640px) { .hide-sm { display: none; } .stats { grid-template-columns: 1fr 1fr; } }
 </style>
@@ -116,16 +137,41 @@
           <div class="bar" style="margin-top: 12px"><button class="btn small" id="importGo">Import attendees</button></div>
         </div>
 
-        <form class="panel" id="rules">
-          <h2>Rules</h2>
-          <p class="muted">Pending committee sign-off. Changes apply to scans from now on.</p>
-          <div class="row2">
-            <div class="field"><label for="threshold">Booths per day</label><input id="threshold" type="text" inputmode="numeric"></div>
-            <div class="field"><label for="flagSecs">Flag under (seconds)</label><input id="flagSecs" type="text" inputmode="numeric"></div>
+        <section class="panel" id="rules" aria-labelledby="rulesTitle">
+          <h2 id="rulesTitle">Rules</h2>
+          <p class="muted">Changes save as you make them and apply to scans from then on.</p>
+
+          <div class="rule-row">
+            <div><div class="rule-k" id="thrLabel">Booths per day</div><div class="sub">Visits needed to enter that day's drawing</div></div>
+            <div class="stepper" role="group" aria-labelledby="thrLabel">
+              <button type="button" id="thrDown" aria-label="Fewer booths">&minus;</button>
+              <output id="thrVal" aria-live="polite">8</output>
+              <button type="button" id="thrUp" aria-label="More booths">+</button>
+            </div>
           </div>
-          <div class="field"><label for="days">Stamp days</label><input id="days" type="text"><span class="hint">Dates as YYYY-MM-DD, separated by commas. Scans on other days show the vendor card without a stamp.</span><span class="err" id="rulesErr"></span></div>
-          <button class="btn small" type="submit">Save rules</button>
-        </form>
+
+          <div class="rule-row stack">
+            <div><label class="rule-k" for="flagSel">Flag fast scans</label><div class="sub">Two different booths stamped faster than anyone could walk between them. Both still count; the attendee is marked for you to check before announcing a winner.</div></div>
+            <select id="flagSel">
+              <option value="0">Off</option><option value="10">Under 10 sec</option><option value="20">Under 20 sec</option>
+              <option value="30">Under 30 sec</option><option value="60">Under 1 min</option>
+            </select>
+          </div>
+
+          <div class="rule-k" style="margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line)">Stamp days</div>
+          <div class="sub" style="margin-bottom: 10px">Scans on other days show the vendor's card without a stamp.</div>
+          <div class="chips" id="dayChips"></div>
+          <div class="bar" style="margin-top: 10px">
+            <label class="sr" for="addDay">Add a day</label>
+            <input id="addDay" type="date" style="width: auto; flex: 1 1 150px">
+            <button class="btn small" type="button" id="addDayBtn">Add day</button>
+          </div>
+          <label class="testday">
+            <span><b>Test today</b><span class="sub">Lets scans stamp today. Turn it off when you're done.</span></span>
+            <button type="button" class="sw" id="todaySw" role="switch" aria-checked="false" aria-label="Allow stamps today for testing"><span></span></button>
+          </label>
+          <span class="err" id="rulesErr" style="display: block; margin-top: 8px"></span>
+        </section>
       </aside>
     </div>
   </section>
@@ -295,22 +341,47 @@
     } catch (err) { show("bad", "Import failed: " + err.message); }
   });
 
-  /* ---------- rules ---------- */
+  /* ---------- rules: every change saves straight away ---------- */
+  const shortDay = (d) => new Date(d + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   function fillRules() {
-    $("threshold").value = settings.threshold; $("flagSecs").value = settings.flag_seconds;
-    $("days").value = (settings.stamp_days || []).join(", ");
+    const t = threshold();
+    $("thrVal").textContent = t; $("thrDown").disabled = t <= 1; $("thrUp").disabled = t >= 30;
+    const f = String(Number(settings.flag_seconds) || 0), sel = $("flagSel");
+    if (![...sel.options].some((o) => o.value === f)) { const o = el("option", null, `Under ${f} sec`); o.value = f; sel.appendChild(o); }
+    sel.value = f;
+    const days = (settings.stamp_days || []).slice().sort(), host = $("dayChips"); host.textContent = "";
+    days.forEach((d) => {
+      const c = el("span", "daychip" + (d === localDay() ? " today" : ""), shortDay(d));
+      const x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + shortDay(d));
+      x.addEventListener("click", () => saveRules({ stamp_days: days.filter((y) => y !== d) }, `Removed ${shortDay(d)}`));
+      c.appendChild(x); host.appendChild(c);
+    });
+    if (!days.length) host.appendChild(el("span", "sub", "No stamp days. Scans won't stamp on any day."));
+    const on = days.includes(localDay());
+    $("todaySw").setAttribute("aria-checked", String(on)); $("todaySw").closest(".testday").classList.toggle("on", on);
   }
-  $("rules").addEventListener("submit", async (e) => {
-    e.preventDefault(); $("rulesErr").textContent = "";
-    const t = Number($("threshold").value), f = Number($("flagSecs").value);
-    const days = $("days").value.split(/[\s,]+/).filter(Boolean);
-    if (!Number.isInteger(t) || t < 1 || t > 50) return ($("rulesErr").textContent = "Booths per day must be a whole number from 1 to 50.");
-    if (!Number.isInteger(f) || f < 0 || f > 600) return ($("rulesErr").textContent = "Flag seconds must be a whole number from 0 to 600.");
-    if (!days.length || days.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)))) return ($("rulesErr").textContent = "Write each date as YYYY-MM-DD.");
+  async function saveRules(patch, msg) {
+    $("rulesErr").textContent = "";
     try {
-      await API.setSettings({ threshold: t, flag_seconds: f, stamp_days: [...new Set(days)].sort() });
-      settings = await API.getSettings(); fillRules(); fillDays(); await loadDay(); toast("Rules saved");
-    } catch (err) { $("rulesErr").textContent = "Couldn't save: " + err.message; }
+      if (patch.stamp_days) patch.stamp_days = [...new Set(patch.stamp_days)].sort();
+      await API.setSettings(patch);
+      settings = await API.getSettings(); fillRules(); fillDays(); await loadDay(); toast(msg);
+    } catch (err) { $("rulesErr").textContent = "Couldn't save: " + err.message; fillRules(); }
+  }
+  $("thrDown").addEventListener("click", () => saveRules({ threshold: Math.max(1, threshold() - 1) }, `Booths per day: ${Math.max(1, threshold() - 1)}`));
+  $("thrUp").addEventListener("click", () => saveRules({ threshold: Math.min(30, threshold() + 1) }, `Booths per day: ${Math.min(30, threshold() + 1)}`));
+  $("flagSel").addEventListener("change", () => saveRules({ flag_seconds: Number($("flagSel").value) },
+    $("flagSel").value === "0" ? "Fast-scan flag off" : `Flagging scans ${$("flagSel").selectedOptions[0].textContent.toLowerCase()}`));
+  $("addDayBtn").addEventListener("click", () => {
+    const d = $("addDay").value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return ($("rulesErr").textContent = "Pick a date first.");
+    $("addDay").value = "";
+    saveRules({ stamp_days: [...(settings.stamp_days || []), d] }, `Added ${shortDay(d)}`);
+  });
+  $("todaySw").addEventListener("click", (e) => {
+    e.preventDefault();
+    const t = localDay(), days = settings.stamp_days || [], on = days.includes(t);
+    saveRules({ stamp_days: on ? days.filter((d) => d !== t) : [...days, t] }, on ? "Test day off: scans today won't stamp" : "Test day on: scans today will stamp");
   });
 
   $("day").addEventListener("change", loadDay);
