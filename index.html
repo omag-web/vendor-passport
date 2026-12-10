@@ -189,6 +189,7 @@
 <script src="js/agenda-seed.js"></script>
 <script src="js/api.js"></script>
 <script src="js/card.js"></script>
+<script src="js/offline.js"></script>
 <script>
 {
   const API = window.PassportAPI, P = window.OMAG50, $ = (id) => document.getElementById(id);
@@ -378,7 +379,16 @@
     const box = $("passBox"); box.textContent = "";
     const pass = (() => { try { return localStorage.getItem(PASS); } catch (e) { return null; } })();
     let p = null;
-    if (pass) { try { p = await API.passportGet(pass); } catch (e) { p = null; } }
+    const O = window.PassportOffline;
+    if (pass) {
+      try { await O.sync(API, pass); p = await API.passportGet(pass); if (p) O.snapshot.set(pass, p); }
+      catch (e) { p = O.isOffline(e) ? O.snapshot.get(pass) : null; }
+      if (p) {   // count scans still waiting on this phone
+        const day = O.okDay(), have = new Set(p.day === day ? p.stamps.map((s) => s.code) : []);
+        const waiting = O.queue.list(pass).filter((q) => q.day === day && !have.has(q.code)).length;
+        p = { ...p, stamps: (p.day === day ? p.stamps : []).concat(Array(waiting).fill({})) };
+      }
+    }
     if (p) {
       $("howN").textContent = `Visit ${p.threshold} booths in a day`;
       const m = el("div", "mini");
