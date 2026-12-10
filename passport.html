@@ -54,6 +54,9 @@
   .list .nm { font-weight: 500; } .list .sub { font-size: 12px; color: var(--ink-3); }
   .list .empty { color: var(--ink-3); font-size: 14px; justify-content: center; padding: 18px 16px; }
 
+  .scanbtn { width: 100%; min-height: 56px; font-size: 17px; margin: 0 0 12px; }
+  .scanbtn::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--qr) center/contain no-repeat; mask: var(--qr) center/contain no-repeat; }
+  :root { --qr: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10%27/%3E%3C/svg%3E"); }
   .code { display: flex; gap: 8px; }
   .code input { text-transform: uppercase; letter-spacing: .2em; font-weight: 600; text-align: center; }
   .code .btn { flex: none; }
@@ -106,8 +109,11 @@
   <!-- no passport on this phone yet -->
   <section id="nopass" hidden>
     <h1 style="font-size: 34px">Your passport</h1>
-    <p class="muted" style="margin: 10px 0 0">Visit eight vendor booths in a day to be entered in that day's drawing. Your passport isn't set up on this phone yet. Stop by the registration desk and we'll get you started.</p>
+    <p class="muted" style="margin: 10px 0 18px">Visit eight vendor booths in a day to be entered in that day's drawing. Your passport isn't set up on this phone yet. Scan the code on your badge to start, or stop by the registration desk.</p>
+    <button type="button" class="btn gold scanbtn" id="scanBadge">Scan my badge</button>
   </section>
+
+  <button type="button" class="btn gold scanbtn" id="scanBooth" hidden>Scan a booth</button>
 
   <form class="code" id="codeForm" hidden autocomplete="off">
     <label class="sr" for="codeIn">Booth code</label>
@@ -125,6 +131,7 @@
 <script src="js/api.js"></script>
 <script src="js/card.js"></script>
 <script src="js/offline.js"></script>
+<script src="js/scan.js"></script>
 <script>
 {
   const API = window.PassportAPI, O = window.PassportOffline, $ = (id) => document.getElementById(id);
@@ -218,12 +225,12 @@
     if (!p) { store.clear(); pass = null; return showNoPass(); }
     drawPass(p); drawList(p);
     if (p.stamps.length >= p.threshold) status("win", "You're in today's drawing. Keep visiting booths: everyone's welcome.");
-    $("codeForm").hidden = $("codeHint").hidden = $("signoutRow").hidden = $("appLink").hidden = false;
+    $("codeForm").hidden = $("codeHint").hidden = $("signoutRow").hidden = $("appLink").hidden = $("scanBooth").hidden = false;
   }
   async function refreshQuiet() { try { const p = await getPassport(); if (p) { drawPass(p); drawList(p); } } catch (e) { /* keep what's showing */ } }
 
   function showNoPass() {
-    $("pass").hidden = $("today").hidden = $("signoutRow").hidden = true;
+    $("pass").hidden = $("today").hidden = $("signoutRow").hidden = $("scanBooth").hidden = $("codeForm").hidden = $("codeHint").hidden = true;
     $("nopass").hidden = false;
   }
 
@@ -304,6 +311,33 @@
     $("codeIn").value = ""; scan(c);
   });
   $("signout").addEventListener("click", () => { store.clear(); location.reload(); });
+
+  /* ---------- scanning with the camera, inside the page ---------- */
+  // Keeps booth scans in this page (on iPhone, a home screen app keeps its own passport).
+  async function useCode(found, wanted) {
+    if (found.pass) {
+      if (found.pass !== pass) { pass = found.pass; store.set(pass); }
+      fail(""); $("nopass").hidden = true;
+      await showPassport();
+      if (found.booth && pass) return scan(found.booth);
+      return;
+    }
+    if (found.booth) {
+      if (!pass) return fail("That's a booth sign. Scan the code on your badge first to set up your passport.");
+      return scan(found.booth);
+    }
+    fail(wanted === "badge"
+      ? "That code didn't set up a passport. Stop by the registration desk and we'll get you started."
+      : "That isn't a booth sign. Look for the OMAG 50 sign on the vendor's table.");
+  }
+  $("scanBadge").addEventListener("click", async () => {
+    const t = await QRScan.open({ title: "Scan your badge", hint: "Hold the QR code on your conference badge inside the frame." });
+    if (t) useCode(QRScan.read(t), "badge");
+  });
+  $("scanBooth").addEventListener("click", async () => {
+    const t = await QRScan.open({ title: "Scan a booth", hint: "Hold the QR code on the vendor's table sign inside the frame." });
+    if (t) useCode(QRScan.read(t), "booth");
+  });
 
   // keep the booth code with the card so the share switch knows which stamp it belongs to
   const render = VendorCard.renderCard;
