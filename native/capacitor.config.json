@@ -1,0 +1,10 @@
+{
+  "appId": "org.omag.roadahead",
+  "appName": "Road Ahead",
+  "webDir": "www",
+  "backgroundColor": "#f6f5f1",
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

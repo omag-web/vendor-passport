@@ -1,0 +1,25 @@
+{
+  "name": "road-ahead-native",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@capacitor/barcode-scanner": "^4.0.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1"
+  },
+  "description": "The Road Ahead (OMAG 50) as an iPhone and iPad app. Wraps the attendee pages of the site with Capacitor.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "www": "node scripts/build-www.mjs",
+    "sync": "node scripts/build-www.mjs && cap sync ios",
+    "icons": "capacitor-assets generate --ios --iconBackgroundColor '#f6f5f1' --splashBackgroundColor '#f6f5f1'"
+  }
+}

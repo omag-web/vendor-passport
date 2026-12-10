@@ -715,7 +715,7 @@
   addEventListener("hashchange", route);
 
   /* ---------- install hint ---------- */
-  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone || !!window.RoadAheadNative;
   let deferred = null;
   if (!standalone) $("appBox").hidden = false;
   const showHint = () => { if (!standalone && !store.get(INSTALL, false)) $("install").hidden = false; };
