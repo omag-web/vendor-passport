@@ -386,3 +386,48 @@ create view public.vendor_cards
 with (security_invoker = true) as
   select id, booth, booth_code, short_name, blurb, website, category, logo_data
   from public.vendors where status = 'approved';
+
+
+-- ===========================================================================
+-- PART 3 · Several drawings a day, one prize per person per day, cutoff
+-- Added Dec 2026. Safe to re-run.
+-- ===========================================================================
+
+-- Visits stop counting this many minutes before each drawing.
+insert into public.settings (key, value) values ('cutoff_minutes', '60'::jsonb)
+on conflict (key) do nothing;
+
+-- Everyone who won. The unique key is the rule "one prize per person per day".
+create table if not exists public.winners (
+  id          bigint generated always as identity primary key,
+  event_day   date not null,
+  attendee_id uuid not null references public.attendees(id) on delete cascade,
+  prize       text,
+  drawn_at    timestamptz not null default now(),
+  drawn_by    text,
+  unique (event_day, attendee_id)
+);
+alter table public.winners enable row level security;
+drop policy if exists "admins manage winners" on public.winners;
+create policy "admins manage winners" on public.winners
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- The pool for one drawing: visits on that day made before p_before (the drawing
+-- time minus the cutoff), and whether the person has already won that day.
+-- Runs with the caller's rights, so only admins get rows back.
+create or replace function public.drawing_counts(p_day date, p_before timestamptz)
+returns table (attendee_id uuid, reg_id text, name text, municipality text, eligible boolean,
+               visits int, flagged int, staff_added int, last_stamp timestamptz, won boolean)
+language sql stable security invoker set search_path = public as $$
+  select a.id, a.reg_id, a.name, a.municipality, a.eligible,
+         count(*)::int,
+         count(*) filter (where s.flagged)::int,
+         count(*) filter (where s.source = 'staff')::int,
+         max(s.stamped_at),
+         exists (select 1 from public.winners w where w.event_day = p_day and w.attendee_id = a.id)
+  from public.stamps s join public.attendees a on a.id = s.attendee_id
+  where s.event_day = p_day and s.stamped_at <= p_before
+  group by a.id;
+$$;
+revoke all on function public.drawing_counts(date, timestamptz) from public;
+grant execute on function public.drawing_counts(date, timestamptz) to authenticated;

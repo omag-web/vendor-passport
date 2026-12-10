@@ -66,6 +66,18 @@
   .sw span { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .25s var(--spring); }
   .sw[aria-checked=true] { background: var(--navy); }
   .sw[aria-checked=true] span { transform: translateX(20px); }
+  .drawgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 14px; }
+  @media (max-width: 640px) { .drawgrid { grid-template-columns: 1fr 1fr; } .drawgrid .field:first-child { grid-column: 1 / -1; } }
+  .drawgrid .field { margin-bottom: 8px; }
+  .winners li .award { margin-left: auto; flex: none; }
+  .winners li:first-child .award { background: var(--gold-hi); color: var(--ink); box-shadow: none; }
+  .wonlist { list-style: none; margin: 10px 0 0; padding: 0; }
+  .wonlist li { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--line); }
+  .wonlist li:first-child { border-top: 0; }
+  .wonlist .nm { font-weight: 600; } .wonlist .pz { font: 400 20px/1.1 var(--serif); }
+  .wonlist .x { margin-left: auto; }
+  .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .linkbtn:hover { color: var(--ink); }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
   @media (max-width: 640px) { .hide-sm { display: none; } .stats { grid-template-columns: 1fr 1fr; } }
 </style>
@@ -99,16 +111,23 @@
         </div>
 
         <div class="panel" style="margin-bottom: 20px">
+          <h2>Draw a prize</h2>
+          <div class="drawgrid">
+            <div class="field"><label for="prize">Prize</label><input id="prize" type="text" placeholder="e.g. Cooler, from Acme Pipe"></div>
+            <div class="field"><label for="drawAt">Drawing time</label><input id="drawAt" type="time"></div>
+            <div class="field"><label for="alts">Alternates</label><select id="alts"><option value="0">None</option><option value="2">2</option><option value="3" selected>3</option><option value="5">5</option></select></div>
+          </div>
           <div class="bar">
-            <div><h2>Draw</h2><div class="sub" id="pool">Pool: 0 eligible attendees</div></div>
-            <span class="grow"></span>
-            <label class="sr" for="alts">Alternates</label>
-            <select id="alts" style="width: auto"><option value="0">No alternates</option><option value="2" selected>2 alternates</option><option value="4">4 alternates</option></select>
-            <button class="btn gold" id="drawBtn">Draw winner</button>
+            <div class="sub grow" id="pool">Pool: 0</div>
+            <button class="btn gold" id="drawBtn">Draw</button>
           </div>
           <ol class="winners" id="winners"></ol>
-          <p class="sub" id="drawNote" style="margin: 10px 0 0">Picks at random from attendees who reached the threshold and are marked eligible. Flagged entries stay in the pool and are marked, so check them before announcing. Nothing is saved: copy the result if you need a record.</p>
-          <div class="bar" id="drawCopyBar" hidden style="margin-top: 12px"><button class="btn small" id="drawCopy">Copy result</button></div>
+          <p class="sub" id="drawNote" style="margin: 12px 0 0">Call the winner first. If they're not here, go down the alternates and award the prize to the first one who is. Each person can win one prize a day, so winners drop out of the pool for the rest of the day.</p>
+        </div>
+
+        <div class="panel" style="margin-bottom: 20px">
+          <div class="bar"><h2 class="grow">Winners this day</h2><button class="btn small" id="wonCopy">Copy</button></div>
+          <ol class="wonlist" id="wonList"></ol>
         </div>
 
         <div class="panel" style="padding: 14px 8px; overflow-x: auto">
@@ -131,7 +150,7 @@
 
         <div class="panel">
           <h2>Attendees</h2>
-          <p class="muted"><span id="attCount">0</span> loaded from registration. Paste the export with a header row: <code>reg_id, name, municipality, email</code> (also accepts first_name and last_name; add an <code>eligible</code> column with "no" for staff). Anyone already loaded is skipped.</p>
+          <p class="muted"><span id="attCount">0</span> loaded from registration. Paste the export with a header row: <code>reg_id, name, municipality, email</code> (also accepts first_name and last_name). OMAG staff and vendors can't win: add an <code>eligible</code> column with "no" for them, or use "Can't win" on their row. Anyone already loaded is skipped.</p>
           <textarea id="csv" style="min-height: 110px" placeholder="reg_id,name,municipality,email&#10;1001,Jordan Smith,Edmond,jordan@edmond.ok.gov"></textarea>
           <div class="banner" id="importMsg" hidden style="margin: 12px 0 0"></div>
           <div class="bar" style="margin-top: 12px"><button class="btn small" id="importGo">Import attendees</button></div>
@@ -155,6 +174,14 @@
             <select id="flagSel">
               <option value="0">Off</option><option value="10">Under 10 sec</option><option value="20">Under 20 sec</option>
               <option value="30">Under 30 sec</option><option value="60">Under 1 min</option>
+            </select>
+          </div>
+
+          <div class="rule-row stack">
+            <div><label class="rule-k" for="cutSel">Visits stop counting</label><div class="sub">Before each drawing, so the list is settled in time to call names.</div></div>
+            <select id="cutSel">
+              <option value="0">At the drawing time</option><option value="15">15 min before each drawing</option><option value="30">30 min before each drawing</option>
+              <option value="60">1 hour before each drawing</option><option value="90">90 min before each drawing</option><option value="120">2 hours before each drawing</option>
             </select>
           </div>
 
@@ -187,7 +214,7 @@
   const API = window.PassportAPI, $ = (id) => document.getElementById(id);
   const cfg = window.PASSPORT_CONFIG || {};
   const passBase = cfg.PASSPORT_URL || new URL("passport.html", location.href).href.split("?")[0];
-  let me, settings, attendees = [], vendors = [], counts = [], lastDraw = [];
+  let me, settings, attendees = [], vendors = [], counts = [], lastDraw = [], drawPool = [], winners = [];
 
   if (!API.LIVE) $("demo").hidden = false;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -201,7 +228,7 @@
   const localDay = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const threshold = () => Number(settings.threshold) || 8;
   const qualified = () => counts.filter((r) => r.visits >= threshold());
-  const pool = () => qualified().filter((r) => r.eligible);
+  const eligibleNow = () => drawPool.filter((r) => r.visits >= threshold() && r.eligible && !r.won);
   const whoText = (a) => `${a.name} · ${a.municipality || "—"} · #${a.reg_id}`;
 
   /* ---------- day + list ---------- */
@@ -213,8 +240,9 @@
   }
 
   async function loadDay() {
-    counts = $("day").value ? await API.dailyCounts($("day").value) : [];
-    lastDraw = []; renderDraw(); render();
+    const d = $("day").value;
+    [counts, winners] = d ? await Promise.all([API.dailyCounts(d), API.listWinners(d)]) : [[], []];
+    lastDraw = []; renderDraw(); renderWon(); render(); await loadPool();
   }
 
   function render() {
@@ -222,8 +250,6 @@
     $("sQual").textContent = q.length; $("sQualL").textContent = `reached ${threshold()} booths`;
     $("sActive").textContent = counts.length;
     $("sFlag").textContent = counts.filter((r) => r.flagged).length;
-    $("pool").textContent = `Pool: ${pool().length} eligible ${pool().length === 1 ? "attendee" : "attendees"}`;
-    $("drawBtn").disabled = !pool().length;
 
     const list = $("qualOnly").checked ? q : counts;
     const body = $("rows"); body.textContent = "";
@@ -236,6 +262,11 @@
       if (r.visits >= threshold()) tg.appendChild(el("span", "tag " + (r.eligible ? "ok" : "out"), r.eligible ? "Qualified" : "Not eligible"));
       if (r.flagged) tg.appendChild(el("span", "tag flag", `${r.flagged} flagged`));
       if (r.staff_added) tg.appendChild(el("span", "tag staff", `${r.staff_added} by hand`));
+      const w = winners.find((x) => x.attendee_id === r.attendee_id);
+      if (w) tg.appendChild(el("span", "tag ok", "Won" + (w.prize ? ": " + w.prize : "")));
+      const t = el("button", "linkbtn", r.eligible ? "Can't win" : "Allow to win");
+      t.type = "button"; t.title = r.eligible ? "Mark as OMAG staff or vendor: stays out of every drawing" : "Put back in the drawings";
+      t.addEventListener("click", () => setEligible(r, !r.eligible)); tags.appendChild(t);
       const last = el("td", "hide-sm sub", r.last_stamp ? new Date(r.last_stamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
       tr.append(who, reg, n, tags, last); body.appendChild(tr);
     }
@@ -251,7 +282,21 @@
     copy(csv, `Copied ${list.length} rows. Paste into Excel.`);
   });
 
-  /* ---------- draw ---------- */
+  /* ---------- draw: pool = visits made before (drawing time - cutoff), minus people who can't win or already won ---------- */
+  const cutoffMin = () => Number(settings.cutoff_minutes) || 0;
+  function cutoffDate() {
+    const t = $("drawAt").value || new Date().toTimeString().slice(0, 5);
+    return new Date(new Date(`${$("day").value}T${t}:00`).getTime() - cutoffMin() * 60000);
+  }
+  const clock = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  async function loadPool() {
+    if (!$("day").value) { drawPool = []; } else { drawPool = await API.drawingCounts($("day").value, cutoffDate().toISOString()); }
+    const n = eligibleNow().length;
+    $("pool").textContent = `Pool: ${n} ${n === 1 ? "person" : "people"} with ${threshold()}+ booths by ${clock(cutoffDate())}` +
+      (cutoffMin() ? ` (${cutoffMin() >= 60 && cutoffMin() % 60 === 0 ? cutoffMin() / 60 + " hour" + (cutoffMin() > 60 ? "s" : "") : cutoffMin() + " min"} before the drawing)` : "") +
+      (winners.length ? `, not counting ${winners.length} earlier ${winners.length === 1 ? "winner" : "winners"}` : "");
+    $("drawBtn").disabled = !n;
+  }
   function randomInt(n) { const a = new Uint32Array(1); const lim = Math.floor(0x100000000 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; }
   function renderDraw() {
     const ol = $("winners"); ol.textContent = "";
@@ -259,21 +304,54 @@
       const li = el("li"); li.appendChild(el("span", "k", i === 0 ? "Winner" : `Alternate ${i}`));
       const t = el("div"); t.appendChild(el("div", "nm", r.name)); t.appendChild(el("div", "sub", `${r.municipality || ""} · #${r.reg_id} · ${r.visits} booths`));
       li.appendChild(t);
-      if (r.flagged) { const f = el("span", "tag flag", "Flagged: check"); f.style.marginLeft = "auto"; li.appendChild(f); }
+      if (r.flagged) li.appendChild(el("span", "tag flag", "Flagged: check"));
+      const b = el("button", "btn small award", "Here: award"); b.type = "button";
+      b.addEventListener("click", () => award(r, b)); li.appendChild(b);
       ol.appendChild(li);
     });
-    $("drawCopyBar").hidden = !lastDraw.length;
   }
-  $("drawBtn").addEventListener("click", () => {
-    const p = pool().slice(), take = Math.min(p.length, 1 + Number($("alts").value));
+  async function award(r, btn) {
+    btn.disabled = true;
+    try {
+      await API.addWinner({ event_day: $("day").value, attendee_id: r.attendee_id, prize: $("prize").value.trim() || null, drawn_by: me.email });
+      toast(`${r.name} won${$("prize").value.trim() ? " the " + $("prize").value.trim() : ""}`);
+      $("prize").value = ""; await loadDay();
+    } catch (err) { btn.disabled = false; toast("Couldn't save: " + err.message); }
+  }
+  $("drawBtn").addEventListener("click", async () => {
+    await loadPool();
+    const p = eligibleNow().slice(), take = Math.min(p.length, 1 + Number($("alts").value));
     lastDraw = [];
     for (let i = 0; i < take; i++) lastDraw.push(p.splice(randomInt(p.length), 1)[0]);
     renderDraw();
   });
-  $("drawCopy").addEventListener("click", () => copy(
-    [`Drawing for ${dayLabel($("day").value)}, run ${new Date().toLocaleString()} by ${me.email}, pool ${pool().length}`]
-      .concat(lastDraw.map((r, i) => `${i === 0 ? "Winner" : "Alternate " + i}: ${r.name}, ${r.municipality || ""} (#${r.reg_id})${r.flagged ? " [flagged]" : ""}`)).join("\n"),
-    "Result copied"));
+  $("drawAt").addEventListener("change", loadPool);
+
+  function renderWon() {
+    const ol = $("wonList"); ol.textContent = "";
+    if (!winners.length) { const li = el("li", "sub", "No winners yet on this day."); ol.appendChild(li); }
+    winners.forEach((w) => {
+      const li = el("li");
+      const a = el("div"); a.appendChild(el("div", "pz", w.prize || "Prize"));
+      a.appendChild(el("div", "sub", `${w.name} · ${w.municipality || ""} · #${w.reg_id} · ${clock(new Date(w.drawn_at))}`));
+      const x = el("button", "linkbtn x", "Remove"); x.type = "button";
+      x.addEventListener("click", async () => {
+        if (x.dataset.armed !== "1") { x.dataset.armed = "1"; x.textContent = "Remove this winner?"; return; }
+        try { await API.removeWinner(w.id); toast(`Removed ${w.name}`); await loadDay(); } catch (err) { toast("Couldn't remove: " + err.message); }
+      });
+      li.append(a, x); ol.appendChild(li);
+    });
+  }
+  $("wonCopy").addEventListener("click", () => copy(["day,prize,reg_id,name,municipality,awarded_at,awarded_by"].concat(winners.map((w) =>
+    [w.event_day, w.prize, w.reg_id, w.name, w.municipality, new Date(w.drawn_at).toLocaleString(), w.drawn_by].map(API.csvCell).join(","))).join("\n"),
+    `Copied ${winners.length} winners`));
+
+  async function setEligible(r, on) {
+    try {
+      await API.updateAttendee(r.attendee_id, { eligible: on });
+      attendees = await API.listAttendees(); toast(on ? `${r.name} can win` : `${r.name} can't win`); await loadDay();
+    } catch (err) { toast("Couldn't change: " + err.message); }
+  }
 
   /* ---------- manual stamp ---------- */
   function fillPickers() {
@@ -349,6 +427,9 @@
     const f = String(Number(settings.flag_seconds) || 0), sel = $("flagSel");
     if (![...sel.options].some((o) => o.value === f)) { const o = el("option", null, `Under ${f} sec`); o.value = f; sel.appendChild(o); }
     sel.value = f;
+    const c = String(cutoffMin()), cs = $("cutSel");
+    if (![...cs.options].some((o) => o.value === c)) { const o = el("option", null, `${c} min before each drawing`); o.value = c; cs.appendChild(o); }
+    cs.value = c;
     const days = (settings.stamp_days || []).slice().sort(), host = $("dayChips"); host.textContent = "";
     days.forEach((d) => {
       const c = el("span", "daychip" + (d === localDay() ? " today" : ""), shortDay(d));
@@ -372,6 +453,8 @@
   $("thrUp").addEventListener("click", () => saveRules({ threshold: Math.min(30, threshold() + 1) }, `Booths per day: ${Math.min(30, threshold() + 1)}`));
   $("flagSel").addEventListener("change", () => saveRules({ flag_seconds: Number($("flagSel").value) },
     $("flagSel").value === "0" ? "Fast-scan flag off" : `Flagging scans ${$("flagSel").selectedOptions[0].textContent.toLowerCase()}`));
+  $("cutSel").addEventListener("change", () => saveRules({ cutoff_minutes: Number($("cutSel").value) },
+    "Visits stop counting " + $("cutSel").selectedOptions[0].textContent.toLowerCase().replace("at the drawing time", "at the drawing")));
   $("addDayBtn").addEventListener("click", () => {
     const d = $("addDay").value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return ($("rulesErr").textContent = "Pick a date first.");
@@ -392,6 +475,8 @@
     me = await API.currentAdmin();
     if (!me || me.notAdmin) { location.href = "admin.html"; return; }
     [settings, attendees, vendors] = await Promise.all([API.getSettings(), API.listAttendees(), API.listVendors()]);
+    const n = new Date(); n.setMinutes(Math.ceil(n.getMinutes() / 5) * 5, 0, 0);
+    $("drawAt").value = n.toTimeString().slice(0, 5);
     fillRules(); fillDays(); fillPickers();
     await loadDay();
     $("loading").hidden = true; $("app").hidden = false;

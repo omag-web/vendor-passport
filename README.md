@@ -89,6 +89,10 @@ Vendor text is always displayed as plain text, never HTML.
 - **Attendees** come from the registration export (Drawing page → Attendees). Each gets a private passport
   token. A test passport link can be copied from the Drawing page.
 - **Manual backup.** Staff can add a verified visit on the Drawing page; it's marked "by hand".
+- **Drawings.** Several a day, one prize each. The pool for a drawing is everyone with enough booths by the
+  cutoff (1 hour before the drawing time by default), minus anyone marked "can't win" (OMAG staff, vendors) and
+  anyone who already won that day: the `winners` table allows one prize per person per day. Must be present to
+  win: call the winner, then alternates in order, and award the prize to the first one there.
 
 ## Still to build
 
