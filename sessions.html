@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schedule · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1280px; }
+  .grow { flex: 1 1 auto; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 0; cursor: pointer; font: 500 14px var(--sans); color: var(--ink); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+  .tab[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }
+  .tab b { font-weight: 500; margin-left: 6px; opacity: .6; font-variant-numeric: tabular-nums; }
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 24px; align-items: start; }
+  @media (max-width: 1040px) { .main { grid-template-columns: minmax(0, 1fr); } }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font: 500 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); padding: 0 10px 10px; }
+  td { padding: 11px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+  tr.row { cursor: pointer; } tr.row:hover td { background: var(--paper); } tr.row.sel td { background: #fbf7ee; }
+  tr.row.hidden-row td { color: var(--ink-3); }
+  .time { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+  .sub { font-size: 12px; color: var(--ink-3); }
+  .tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); }
+  .tag.off { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); border: 1px dashed transparent; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .detail { position: sticky; top: 16px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--paper); margin-bottom: 18px; font-size: 14px; }
+  .sw { width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 3px; background: #e4e2dc; cursor: pointer; display: flex; flex: none; }
+  .sw span { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .25s var(--spring); }
+  .sw[aria-checked=true] { background: var(--navy); }
+  .sw[aria-checked=true] span { transform: translateX(20px); }
+  .danger { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .btn.del { color: var(--bad); }
+  .btn.del-go { background: var(--bad); color: #fff; box-shadow: none; }
+  .confirm { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fdf3f2; box-shadow: inset 0 0 0 1px rgba(180,35,42,.25); }
+  .confirm p { margin: 0; font-size: 14px; color: #7c1a1f; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
+  @media (max-width: 640px) { .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
+    <div><div class="kicker">Conference app · Admin</div><h1>Schedule</h1></div>
+    <span class="grow"></span>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html" aria-current="page">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a></nav>
+  </header>
+
+  <p class="muted" id="loading">Loading…</p>
+  <section id="app" hidden>
+    <div class="bar">
+      <div class="tabs" role="group" aria-label="Day" id="dayTabs"></div>
+      <span class="grow"></span>
+      <a class="btn small" href="index.html#schedule" target="_blank" rel="noopener">View in the app</a>
+      <button class="btn small" id="publishDay">Show all hidden on this day</button>
+      <button class="btn small" id="importBtn">Import</button>
+      <button class="btn gold small" id="addBtn">Add item</button>
+    </div>
+
+    <div class="panel" id="importPanel" hidden style="margin-bottom: 18px">
+      <h2 style="margin-bottom: 8px">Import sessions</h2>
+      <p class="muted" style="margin: 0 0 12px">Paste from Excel or a CSV with a header row:
+        <code>day, start, end, kind, track, room, title, description, speakers, audience, credit, published</code>.
+        Only <code>day</code>, <code>start</code>, <code>end</code> and <code>title</code> are required. Day can be a date (2027-06-02) or Wednesday, Thursday, Friday.
+        Kind defaults to session; a blank room takes the track's room. Rows come in hidden unless <code>published</code> says yes.</p>
+      <textarea id="csv" style="min-height: 140px" placeholder="day,start,end,track,title,speakers&#10;Wednesday,10:30,11:15,HR / Legal,Documentation that holds up,Jane Doe"></textarea>
+      <div class="banner" id="importMsg" hidden style="margin: 12px 0 0"></div>
+      <div class="btns" style="margin-top: 12px"><button class="btn gold small" id="importGo">Import</button><button class="btn small" id="importCancel">Cancel</button></div>
+    </div>
+
+    <div class="main">
+      <div class="panel" style="padding: 14px 8px; overflow-x: auto">
+        <table>
+          <thead><tr><th>Time</th><th>Item</th><th class="hide-sm">Type</th><th>In the app</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="muted" id="empty" hidden style="padding: 16px 10px; margin: 0">Nothing on this day yet.</p>
+      </div>
+      <aside class="panel detail" id="detail" aria-live="polite"><p class="muted" style="margin: 0">Pick an item to edit it, or add one.</p></aside>
+    </div>
+  </section>
+  <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only.</p>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<template id="formTpl">
+  <form data-k="form" novalidate>
+    <div class="kicker" style="margin-bottom: 4px" data-k="kicker">Edit</div>
+    <h2 data-k="heading" style="margin-bottom: 16px"></h2>
+    <div class="switchrow"><span><b>Show in the app</b><br><span class="sub">Hidden items are only seen here.</span></span>
+      <button type="button" class="sw" data-k="pub" role="switch" aria-checked="false" aria-label="Show in the app"><span></span></button></div>
+    <div class="field"><label for="f_day">Day</label><select id="f_day" name="day"></select><span class="err" data-err="day"></span></div>
+    <div class="row2">
+      <div class="field"><label for="f_starts">Starts</label><input id="f_starts" name="starts" type="time"><span class="err" data-err="starts"></span></div>
+      <div class="field"><label for="f_ends">Ends</label><input id="f_ends" name="ends" type="time"><span class="err" data-err="ends"></span></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="f_kind">Type</label><select id="f_kind" name="kind"></select><span class="err" data-err="kind"></span></div>
+      <div class="field"><label for="f_track">Track</label><select id="f_track" name="track"><option value="">None (everyone)</option></select><span class="err" data-err="track"></span></div>
+    </div>
+    <div class="field"><label for="f_title">Title</label><input id="f_title" name="title" type="text" maxlength="160"><span class="err" data-err="title"></span></div>
+    <div class="field"><label for="f_speakers">Speakers</label><input id="f_speakers" name="speakers" type="text" placeholder="Names, separated by commas"></div>
+    <div class="field"><label for="f_room">Room</label><input id="f_room" name="room" type="text" list="roomList"><datalist id="roomList"></datalist><span class="err" data-err="room"></span></div>
+    <div class="field"><label for="f_description">Description</label><textarea id="f_description" name="description"></textarea><span class="err" data-err="description"></span></div>
+    <div class="row2">
+      <div class="field"><label for="f_audience">Audience</label><input id="f_audience" name="audience" type="text" placeholder="e.g. Police chiefs, HR directors"></div>
+      <div class="field"><label for="f_credit">Credit</label><input id="f_credit" name="credit" type="text" placeholder="Only once approved"></div>
+    </div>
+    <div class="btns">
+      <button class="btn gold" type="submit">Save</button>
+      <button class="btn" type="button" data-k="dup">Duplicate</button>
+    </div>
+    <div class="danger" data-k="dangerZone">
+      <button class="btn small del" type="button" data-k="delete">Delete</button>
+      <div class="confirm" data-k="confirm" hidden>
+        <p data-k="confirm-text"></p>
+        <div class="btns"><button class="btn small del-go" type="button" data-k="delete-go">Delete permanently</button><button class="btn small" type="button" data-k="delete-cancel">Cancel</button></div>
+      </div>
+    </div>
+  </form>
+</template>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/agenda-seed.js"></script>
+<script src="js/api.js"></script>
+<script>
+{
+  const API = window.PassportAPI, P = window.OMAG50, $ = (id) => document.getElementById(id);
+  const FIELDS = ["day", "starts", "ends", "kind", "track", "room", "title", "speakers", "description", "audience", "credit"];
+  const DAYS = [{ date: "2027-06-01", name: "Tuesday", short: "Tue", theme: "Setup" }].concat(P.days);
+  let sessions = [], day = P.days[0].date, selected = null, me = null;
+
+  if (!API.LIVE) $("demo").hidden = false;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function toast(msg) {
+    const t = $("toast"); t.textContent = "";
+    const c = el("span", "chip"); c.appendChild(el("span", "dot", "✓")); c.appendChild(document.createTextNode(msg)); t.appendChild(c);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.textContent = ""), 2600);
+  }
+  const fmt = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}${h < 12 ? " am" : " pm"}`; };
+  const trackOf = (name) => P.tracks.find((t) => t.name === name);
+
+  function renderTabs() {
+    const host = $("dayTabs"); host.textContent = "";
+    DAYS.forEach((d) => {
+      const n = sessions.filter((s) => s.day === d.date).length;
+      if (d.date === "2027-06-01" && !n) return;   // setup day only shows once something is on it
+      const b = el("button", "tab", `${d.short} ${Number(d.date.slice(8))} · ${d.theme}`); b.type = "button";
+      b.setAttribute("aria-pressed", String(d.date === day));
+      b.appendChild(el("b", null, String(n)));
+      b.addEventListener("click", () => { day = d.date; selected = null; render(); renderDetail(); });
+      host.appendChild(b);
+    });
+  }
+
+  function render() {
+    renderTabs();
+    const list = sessions.filter((s) => s.day === day);
+    const body = $("rows"); body.textContent = "";
+    for (const s of list) {
+      const tr = el("tr", "row" + (selected && selected.id === s.id ? " sel" : "") + (s.published ? "" : " hidden-row"));
+      tr.tabIndex = 0; tr.dataset.id = s.id;
+      tr.appendChild(el("td", "time", `${fmt(s.starts)}–${fmt(s.ends)}`));
+      const t = el("td"); const nm = el("div", null, s.title); nm.style.fontWeight = 600; t.appendChild(nm);
+      const sub = el("div", "sub");
+      const tr2 = trackOf(s.track);
+      if (tr2) { const d = el("span", "dot"); d.style.background = tr2.color; sub.appendChild(d); }
+      sub.appendChild(document.createTextNode([s.track, s.room, s.speakers].filter(Boolean).join(" · ")));
+      t.appendChild(sub); tr.appendChild(t);
+      tr.appendChild(el("td", "hide-sm sub", P.kinds[s.kind] || s.kind));
+      const pub = el("td"); pub.appendChild(el("span", "tag" + (s.published ? "" : " off"), s.published ? "Shown" : "Hidden")); tr.appendChild(pub);
+      body.appendChild(tr);
+    }
+    $("empty").hidden = list.length > 0;
+    $("publishDay").disabled = !list.some((s) => !s.published);
+  }
+
+  function renderDetail(draft) {
+    const d = $("detail"); d.textContent = "";
+    const s = draft || selected;
+    if (!s) { const p = el("p", "muted", "Pick an item to edit it, or add one."); p.style.margin = 0; d.appendChild(p); return; }
+    d.appendChild($("formTpl").content.cloneNode(true));
+    const k = (n) => d.querySelector(`[data-k="${n}"]`), form = k("form");
+    k("kicker").textContent = s.id ? "Edit" : "New item";
+    k("heading").textContent = s.title || "Untitled";
+    DAYS.forEach((x) => { const o = el("option", null, `${x.name}, June ${Number(x.date.slice(8))}`); o.value = x.date; form.elements.day.appendChild(o); });
+    API.KINDS.forEach((x) => { const o = el("option", null, P.kinds[x]); o.value = x; form.elements.kind.appendChild(o); });
+    API.TRACKS.forEach((x) => { const o = el("option", null, x); o.value = x; form.elements.track.appendChild(o); });
+    P.rooms.forEach((x) => { const o = el("option"); o.value = x; d.querySelector("#roomList").appendChild(o); });
+    FIELDS.forEach((f) => (form.elements[f].value = s[f] || ""));
+    let pub = Boolean(s.published);
+    const setPub = () => k("pub").setAttribute("aria-checked", String(pub));
+    setPub(); k("pub").addEventListener("click", () => { pub = !pub; setPub(); });
+    k("dangerZone").hidden = !s.id; k("dup").hidden = !s.id;
+    // picking a track fills in its room when the room is empty or still another track's room
+    form.elements.track.addEventListener("change", () => {
+      const t = trackOf(form.elements.track.value), r = form.elements.room.value.trim();
+      if (t && (!r || P.tracks.some((x) => x.room === r))) form.elements.room.value = t.room;
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const vals = Object.fromEntries(FIELDS.map((f) => [f, form.elements[f].value.trim() || null]));
+      const errs = API.validateSession(vals);
+      d.querySelectorAll("[data-err]").forEach((x) => (x.textContent = errs[x.dataset.err] || ""));
+      if (Object.keys(errs).length) return;
+      try {
+        const saved = await API.saveSession({ ...(s.id ? { id: s.id } : {}), ...vals, published: pub });
+        sessions = sessions.filter((x) => x.id !== saved.id).concat(saved)
+          .sort((a, b) => a.day.localeCompare(b.day) || a.starts.localeCompare(b.starts));
+        selected = saved; day = saved.day; render(); renderDetail(); toast(s.id ? "Saved" : "Added");
+      } catch (err) { toast("Couldn't save: " + err.message); }
+    });
+    k("dup").addEventListener("click", () => {
+      const copy = { ...s, id: null, title: s.title + " (copy)", published: false };
+      selected = null; render(); renderDetail(copy);
+    });
+    k("delete").addEventListener("click", () => {
+      k("confirm-text").textContent = `Delete "${s.title}"? It disappears from the app. This can't be undone.`;
+      k("delete").hidden = true; k("confirm").hidden = false; k("delete-cancel").focus();
+    });
+    k("delete-cancel").addEventListener("click", () => { k("confirm").hidden = true; k("delete").hidden = false; });
+    k("delete-go").addEventListener("click", async () => {
+      try { await API.deleteSession(s.id); sessions = sessions.filter((x) => x.id !== s.id); selected = null; render(); renderDetail(); toast("Deleted"); }
+      catch (err) { toast("Couldn't delete: " + err.message); }
+    });
+    if (!s.id) form.elements.title.focus();
+  }
+
+  $("rows").addEventListener("click", (e) => {
+    const tr = e.target.closest("tr.row"); if (!tr) return;
+    selected = sessions.find((s) => s.id === tr.dataset.id); render(); renderDetail();
+    if (matchMedia("(max-width: 1040px)").matches) $("detail").scrollIntoView({ behavior: "smooth" });
+  });
+  $("rows").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr.row")) e.target.click(); });
+  $("addBtn").addEventListener("click", () => {
+    selected = null; render();
+    renderDetail({ day, starts: "", ends: "", kind: "session", published: false });
+  });
+  $("publishDay").addEventListener("click", async () => {
+    const hidden = sessions.filter((s) => s.day === day && !s.published);
+    try {
+      for (const s of hidden) { const saved = await API.saveSession({ id: s.id, published: true }); Object.assign(s, saved); }
+      render(); renderDetail(); toast(`${hidden.length} shown in the app`);
+    } catch (err) { toast("Couldn't update: " + err.message); }
+  });
+
+  /* ---------- import ---------- */
+  $("importBtn").addEventListener("click", () => { $("importPanel").hidden = false; $("csv").focus(); });
+  $("importCancel").addEventListener("click", () => { $("importPanel").hidden = true; $("importMsg").hidden = true; });
+  $("importGo").addEventListener("click", async () => {
+    const msg = $("importMsg"), rows = API.parseCSV($("csv").value);
+    const show = (cls, t) => { msg.className = "banner " + cls; msg.textContent = t; msg.hidden = false; };
+    if (rows.length < 2) return show("bad", "Paste a header row and at least one session.");
+    const head = rows[0].map((h) => h.trim().toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, ""));
+    const ix = (...n) => n.map((x) => head.indexOf(x)).find((i) => i >= 0) ?? -1;
+    const col = { day: ix("day", "date"), starts: ix("start", "starts", "start_time"), ends: ix("end", "ends", "end_time"), kind: ix("kind", "type"),
+      track: ix("track"), room: ix("room"), title: ix("title", "session", "session_title"), description: ix("description"), speakers: ix("speakers", "speaker"),
+      audience: ix("audience"), credit: ix("credit"), published: ix("published", "show") };
+    if (col.day < 0 || col.starts < 0 || col.ends < 0 || col.title < 0) return show("bad", "The header row needs day, start, end and title columns.");
+    const dayOf = (v) => { v = v.trim(); const d = DAYS.find((x) => x.date === v || x.name.toLowerCase() === v.toLowerCase() || x.short.toLowerCase() === v.toLowerCase().slice(0, 3)); return d ? d.date : v; };
+    const time = (v) => { v = v.trim().toLowerCase(); const m = v.match(/^(\d{1,2}):(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?$/); if (!m) return v;
+      let h = Number(m[1]); if (m[3] && m[3].startsWith("p") && h < 12) h += 12; if (m[3] && m[3].startsWith("a") && h === 12) h = 0; return `${String(h).padStart(2, "0")}:${m[2]}`; };
+    const kindOf = (v) => { v = (v || "").trim().toLowerCase(); if (!v) return "session"; return API.KINDS.find((k) => k === v || P.kinds[k].toLowerCase() === v) || v; };
+    const trackOfText = (v) => { v = (v || "").trim().toLowerCase(); return v ? (API.TRACKS.find((t) => t.toLowerCase() === v || t.toLowerCase().startsWith(v)) || v) : null; };
+    const out = [], bad = [];
+    rows.slice(1).forEach((r, i) => {
+      const g = (c) => (c >= 0 ? (r[c] || "").trim() : "");
+      const track = trackOfText(g(col.track));
+      const row = { day: dayOf(g(col.day)), starts: time(g(col.starts)), ends: time(g(col.ends)), kind: kindOf(g(col.kind)), track,
+        room: g(col.room) || (trackOf(track) ? trackOf(track).room : null), title: g(col.title), description: g(col.description) || null,
+        speakers: g(col.speakers) || null, audience: g(col.audience) || null, credit: g(col.credit) || null,
+        published: /^(yes|y|true|1|shown?)$/i.test(g(col.published)) };
+      const errs = API.validateSession(row);
+      if (Object.keys(errs).length) bad.push(`Row ${i + 2}: ${Object.values(errs)[0]}`); else out.push(row);
+    });
+    if (bad.length) return show("bad", `Nothing imported. Fix these first: ${bad.slice(0, 4).join(" ")}${bad.length > 4 ? ` And ${bad.length - 4} more.` : ""}`);
+    try {
+      const made = await API.insertSessions(out);
+      sessions = sessions.concat(made).sort((a, b) => a.day.localeCompare(b.day) || a.starts.localeCompare(b.starts));
+      day = out[0].day; render(); $("csv").value = "";
+      show("good", `Imported ${out.length}. ${out.some((r) => !r.published) ? "They're hidden until you show them in the app." : ""}`);
+    } catch (err) { show("bad", "Import failed: " + err.message); }
+  });
+
+  (async () => {
+    me = await API.currentAdmin();
+    if (!me || me.notAdmin) { location.href = "admin.html"; return; }
+    sessions = await API.listSessions();
+    $("loading").hidden = true; $("app").hidden = false;
+    render();
+  })();
+}
+</script>
+</body>
+</html>

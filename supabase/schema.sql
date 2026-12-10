@@ -160,7 +160,7 @@ grant execute on function public.is_admin() to authenticated;
 -- Settings for the drawing. Change them on the Drawing page in admin.
 insert into public.settings (key, value) values
   ('threshold',    '8'::jsonb),                                   -- booths needed per day
-  ('stamp_days',   '["2027-06-01","2027-06-02","2027-06-03","2027-06-04"]'::jsonb),
+  ('stamp_days',   '["2027-06-02","2027-06-03","2027-06-04"]'::jsonb),
   ('flag_seconds', '20'::jsonb)                                   -- two booths closer together than this = flagged
 on conflict (key) do nothing;
 
@@ -431,3 +431,97 @@ language sql stable security invoker set search_path = public as $$
 $$;
 revoke all on function public.drawing_counts(date, timestamptz) from public;
 grant execute on function public.drawing_counts(date, timestamptz) to authenticated;
+
+
+-- ===========================================================================
+-- PART 4 · Conference app: schedule, public vendor directory
+-- Added Dec 2026. Safe to re-run. The program is filled from the Working Plan
+-- only when the sessions table is empty; after that, edit it on sessions.html.
+-- ===========================================================================
+
+-- The conference is Wednesday to Friday; Tuesday June 1 is setup only.
+update public.settings set value = '["2027-06-02","2027-06-03","2027-06-04"]'::jsonb
+where key = 'stamp_days' and value = '["2027-06-01","2027-06-02","2027-06-03","2027-06-04"]'::jsonb;
+
+create table if not exists public.sessions (
+  id          uuid primary key default gen_random_uuid(),
+  day         date not null check (day between '2027-06-01' and '2027-06-04'),
+  starts      time not null,
+  ends        time not null,
+  kind        text not null default 'session' check (kind in
+                ('keynote','session','lab','block','meal','vendor_break','closing','challenge','evening','general')),
+  track       text check (track is null or track in ('HR / Legal','Public Safety','Public Works','Leadership / Administration')),
+  room        text check (room is null or char_length(room) <= 60),
+  title       text not null check (char_length(title) between 1 and 140),
+  description text check (description is null or char_length(description) <= 1200),
+  speakers    text check (speakers is null or char_length(speakers) <= 300),
+  audience    text check (audience is null or char_length(audience) <= 200),
+  credit      text check (credit is null or char_length(credit) <= 200),
+  published   boolean not null default false,
+  updated_at  timestamptz not null default now(),
+  constraint ends_after_starts check (ends > starts)
+);
+create index if not exists sessions_day_idx on public.sessions (day, starts);
+
+alter table public.sessions enable row level security;
+drop policy if exists "admins manage sessions" on public.sessions;
+create policy "admins manage sessions" on public.sessions
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+-- Anyone can read what is published: the schedule is public.
+drop policy if exists "anyone reads published sessions" on public.sessions;
+create policy "anyone reads published sessions" on public.sessions
+  for select to anon, authenticated using (published);
+grant select on public.sessions to anon, authenticated;
+
+insert into public.sessions (day, starts, ends, kind, track, room, title, description, speakers, published)
+select v.day::date, v.starts::time, v.ends::time, v.kind, v.track, v.room, v.title, v.description, v.speakers, v.published
+from (values
+  ('2027-06-02', '08:00', '09:00', 'meal', null, 'Sunrise Ballroom', 'Continental breakfast', null, null, true),
+  ('2027-06-02', '08:00', '09:00', 'challenge', null, 'Oklahoma River Boardroom', 'Innovation Challenge presentations', 'Five 10-minute presentation appointments for selected municipalities.', null, true),
+  ('2027-06-02', '09:00', '10:00', 'keynote', null, 'Sunrise Ballroom', 'Keynote: Bill Tackett on Risk', null, 'Bill Tackett', true),
+  ('2027-06-02', '10:00', '10:30', 'vendor_break', null, 'Sunset Ballroom', 'Vendor break', 'Time in the exhibit hall, with no sessions running against it.', null, true),
+  ('2027-06-02', '10:30', '11:15', 'block', null, null, 'Breakout 1', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-02', '10:30', '12:00', 'lab', 'Public Safety', 'Sunrise Ballroom', 'Public Safety / Law Enforcement Risk Lab', 'A 90-minute simulation at team tables. Choose this or two breakout sessions.', null, true),
+  ('2027-06-02', '11:25', '12:10', 'block', null, null, 'Breakout 2', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-02', '12:15', '13:15', 'meal', null, 'Sunrise Ballroom', 'Lunch', null, null, true),
+  ('2027-06-02', '13:15', '14:00', 'block', null, null, 'Breakout 3', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-02', '13:15', '14:45', 'lab', 'Public Safety', 'Sunrise Ballroom', 'Emergency Management Risk Lab', 'A severe weather tabletop at team tables. Choose this or two breakout sessions.', null, true),
+  ('2027-06-02', '14:10', '14:55', 'block', null, null, 'Breakout 4', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-02', '14:55', '15:25', 'vendor_break', null, 'Sunset Ballroom', 'Vendor break', 'Time in the exhibit hall, with no sessions running against it.', null, true),
+  ('2027-06-02', '15:25', '16:00', 'closing', null, 'Sunrise Ballroom', 'Day closing', 'Takeaways, the anniversary feature, announcements and the vendor passport drawings.', null, true),
+  ('2027-06-02', '18:00', '20:00', 'evening', null, null, 'Riverside Risk Rendezvous', 'Heavy appetizers, drinks and entertainment.', null, false),
+  ('2027-06-03', '08:00', '09:00', 'meal', null, 'Sunrise Ballroom', 'Continental breakfast', null, null, true),
+  ('2027-06-03', '08:00', '09:00', 'challenge', null, 'Oklahoma River Boardroom', 'Innovation Challenge presentations', 'The remaining five presentation appointments.', null, true),
+  ('2027-06-03', '09:00', '10:00', 'keynote', null, 'Sunrise Ballroom', 'Keynote: Amy Downs on Resilience', null, 'Amy Downs', true),
+  ('2027-06-03', '10:00', '10:25', 'vendor_break', null, 'Sunset Ballroom', 'Vendor break', 'Time in the exhibit hall, with no sessions running against it.', null, true),
+  ('2027-06-03', '10:25', '11:10', 'block', null, null, 'Breakout 5', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-03', '10:25', '11:55', 'lab', 'HR / Legal', 'Sunrise Ballroom', 'HR / Workforce Risk Lab', 'An employee lifecycle exercise at team tables. Choose this or two breakout sessions.', null, true),
+  ('2027-06-03', '11:20', '12:05', 'block', null, null, 'Breakout 6', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-03', '12:10', '13:40', 'meal', null, 'Sunrise Ballroom', 'Innovation Challenge finale and anniversary awards lunch', 'Three finalists pitch, attendees vote on their phones, and the $10,000 winner is announced.', null, true),
+  ('2027-06-03', '13:40', '14:25', 'block', null, null, 'Breakout 7', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-03', '13:40', '15:10', 'lab', 'Public Works', 'Sunrise Ballroom', 'Public Works Risk Lab', 'A sewer, utility or infrastructure disruption scenario at team tables. Choose this or two breakout sessions.', null, true),
+  ('2027-06-03', '14:35', '15:20', 'block', null, null, 'Breakout 8', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-03', '15:20', '15:45', 'vendor_break', null, 'Sunset Ballroom', 'Vendor break', 'Time in the exhibit hall, with no sessions running against it.', null, true),
+  ('2027-06-03', '15:45', '16:00', 'closing', null, 'Sunrise Ballroom', 'Day closing', 'Announcements and the vendor passport drawings.', null, true),
+  ('2027-06-04', '08:00', '09:00', 'meal', null, 'Sunrise Ballroom', 'Continental breakfast', null, null, true),
+  ('2027-06-04', '09:00', '10:00', 'keynote', null, 'Sunrise Ballroom', 'Keynote: Ann Gergen on the Road Ahead', null, 'Ann Gergen', true),
+  ('2027-06-04', '10:00', '10:30', 'vendor_break', null, 'Sunset Ballroom', 'Vendor break', 'Time in the exhibit hall, with no sessions running against it.', null, true),
+  ('2027-06-04', '10:30', '11:15', 'block', null, null, 'Breakout 9', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-04', '10:30', '12:00', 'lab', null, 'Sunrise Ballroom', 'Technology / AI Risk Lab', 'Guided municipal AI tasks, then an incident to work through at team tables. Choose this or two breakout sessions.', null, true),
+  ('2027-06-04', '11:25', '12:10', 'block', null, null, 'Breakout 10', 'One 45-minute session in each track room.', null, true),
+  ('2027-06-04', '12:15', '13:15', 'meal', null, 'Sunrise Ballroom', 'Lunch', null, null, true),
+  ('2027-06-04', '13:15', '13:35', 'general', null, 'Sunrise Ballroom', 'Reflection and municipal action planning', null, null, true),
+  ('2027-06-04', '13:35', '14:00', 'closing', null, 'Sunrise Ballroom', 'Final closing', 'Vendor passport drawings, acknowledgments and next steps.', null, true)
+) as v(day, starts, ends, kind, track, room, title, description, speakers, published)
+where not exists (select 1 from public.sessions);
+
+-- The exhibitor directory in the app: approved vendor cards only, no contacts or tokens.
+create or replace function public.vendor_directory()
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('code', booth_code, 'booth', booth, 'short_name', short_name,
+           'blurb', blurb, 'website', website, 'category', category, 'logo_data', logo_data)
+         order by lower(short_name)), '[]'::json)
+  from public.vendors where status = 'approved';
+$$;
+revoke all on function public.vendor_directory() from public;
+grant execute on function public.vendor_directory() to anon, authenticated;
