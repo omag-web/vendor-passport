@@ -122,8 +122,35 @@
 
   /* tab bar */
   .tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); width: min(420px, calc(100% - 28px)); z-index: 10;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; border-radius: 26px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; border-radius: 26px;
     background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 0 0 1px var(--line), 0 18px 36px -18px rgba(19,20,22,.35); }
+  /* map */
+  .mapdays { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+  .mapdays button { border: 0; font: 500 13px var(--sans); padding: 8px 14px; border-radius: 16px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); cursor: pointer; }
+  .mapdays button[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }
+  .maphint { font-size: 13px; color: var(--ink-2); margin: 0 0 12px; }
+  .mapbox { border-radius: 24px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); padding: 12px; }
+  .mapbox svg { display: block; width: 100%; height: auto; }
+  .mapbox .rm { stroke: rgba(19,20,22,.18); stroke-width: 1.5; }
+  .mapbox .tap { cursor: pointer; }
+  .mapbox .tap:hover .rm, .mapbox .tap:focus-visible .rm { stroke: var(--ink); stroke-width: 2.5; }
+  .mapbox .tap:focus { outline: none; }
+  .mapbox .live .rm { stroke: var(--gold); stroke-width: 3.5; }
+  .mapbox .focus .rm { stroke: var(--ink); stroke-width: 5; animation: mapPulse 1.2s ease-in-out 3; }
+  @keyframes mapPulse { 50% { stroke-width: 1.5; } }
+  .mapbox text { font-family: var(--sans); fill: var(--ink); pointer-events: none; }
+  .mapbox text.nm { font-size: 14px; font-weight: 600; }
+  .mapbox text.sm { font-size: 10.5px; fill: var(--ink-2); font-weight: 500; }
+  .mapbox text.ex { font-size: 11px; font-weight: 600; fill: #7a5a1c; letter-spacing: .04em; }
+  .mapbox text.livetag { font-size: 10px; font-weight: 700; fill: #7a5a1c; letter-spacing: .1em; }
+  .maplegend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin: 12px 2px 0; }
+  .maplegend span { display: inline-flex; align-items: center; gap: 6px; } .maplegend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+  .roomlist { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .roomlist button { width: 100%; display: grid; grid-template-columns: 76px 1fr; gap: 10px; text-align: left; border: 0; background: var(--white); box-shadow: inset 0 0 0 1px var(--line);
+    border-radius: 16px; padding: 12px 14px; font: inherit; color: inherit; cursor: pointer; }
+  .roomlist .t { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .roomlist b { display: block; font-weight: 600; font-size: 15px; } .roomlist small { color: var(--ink-3); font-size: 12px; }
+  .roomlist .on { box-shadow: inset 0 0 0 2px var(--gold); } .roomlist .on .t::after { content: "Now"; display: block; font-size: 10px; font-weight: 700; letter-spacing: .1em; color: #7a5a1c; margin-top: 2px; }
   .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 20px; text-decoration: none; color: var(--ink-3); font-size: 11px; font-weight: 500; }
   .tabbar a svg { width: 22px; height: 22px; }
   .tabbar a[aria-current=page] { background: var(--ink); color: #fff; }
@@ -167,13 +194,23 @@
   <!-- ===== Vendors ===== -->
   <section class="pane" id="vendors" aria-labelledby="vendH" hidden>
     <h1 id="vendH">Exhibitors</h1>
-    <p class="muted" style="margin: -6px 0 14px; font-size: 14px">In the Sunset Ballroom all three days. Vendor breaks have no sessions running against them.</p>
+    <p class="muted" style="margin: -6px 0 14px; font-size: 14px">In the Sunset Ballroom all three days (<a href="#map" id="vendMap">see the map</a>). Vendor breaks have no sessions running against them.</p>
     <label class="search"><span class="sr">Search exhibitors</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="vq" type="search" placeholder="Search by name, booth or category" autocomplete="off"></label>
     <ul class="vlist" id="vlist"></ul>
     <p class="empty" id="vempty" hidden></p>
     <p class="note">Vendor information is provided by each vendor. A listing is not an endorsement by OMAG.</p>
+  </section>
+
+  <!-- ===== Map ===== -->
+  <section class="pane" id="map" aria-labelledby="mapH" hidden>
+    <h1 id="mapH">Map</h1>
+    <div class="mapdays" id="mapDays" role="group" aria-label="Day"></div>
+    <p class="maphint">Tap a room to see what's in it. The Welcome entrance is at the top.</p>
+    <div class="mapbox" id="mapBox"></div>
+    <div class="maplegend" id="mapLegend"></div>
+    <p class="note">OKANA Resort meeting level. Rooms outlined in gold have something happening now.</p>
   </section>
 
   <!-- ===== Passport ===== -->
@@ -196,6 +233,7 @@
 
 <nav class="tabbar" aria-label="Sections">
   <a href="#schedule" data-tab="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Schedule</a>
+  <a href="#map" data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg>Map</a>
   <a href="#vendors" data-tab="vendors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8M10 20v-5h4v5"/></svg>Exhibitors</a>
   <a href="#passport" data-tab="passport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 5v14" stroke-dasharray="2 2.5"/></svg>Passport</a>
 </nav>
@@ -370,6 +408,12 @@
       sb.addEventListener("click", () => { stars.has(s.id) ? stars.delete(s.id) : stars.add(s.id); store.set(STARS, [...stars]); closeSheet(); renderSchedule(); });
       btns.appendChild(sb);
     }
+    const where = roomOf(s);
+    if (where && MAP_ROOMS.some((r) => r.name === where)) {
+      const mb = el("button", "btn", "Show on map"); mb.type = "button";
+      mb.addEventListener("click", () => { mapFocus = where; day = s.day; closeSheet(); if (location.hash === "#map") route(); else location.hash = "#map"; });
+      btns.appendChild(mb);
+    }
     const cal = el("button", "btn", "Add to calendar"); cal.type = "button";
     cal.addEventListener("click", () => OMAG50Calendar.download([s], "OMAG50-" + s.title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + ".ics", "OMAG 50"));
     btns.appendChild(cal);
@@ -483,6 +527,102 @@
     }
   }
 
+  /* ---------- map (OKANA meeting level, drawn landscape and turned so the entrance is at the top) ---------- */
+  const H = 360; // landscape height; turning: (x, y) -> (H - y, x)
+  const turn = (x, y) => [H - y, x];
+  const SHORT = { "HR / Legal": "HR / Legal", "Public Safety": "Public Safety", "Public Works": "Public Works", "Leadership / Administration": "Leadership" };
+  const trackRoom = (room) => P.tracks.find((t) => t.room === room);
+  const MAP_ROOMS = [
+    { name: "Sunset Ballroom", rect: [256, 42, 260, 144], fill: "#ecdcb6", lines: ["Sunset", "Ballroom"], extra: "EXHIBIT HALL", parts: "v" },
+    { name: "Sunrise Ballroom", rect: [566, 42, 204, 306], fill: "#cbd5e3", lines: ["Sunrise", "Ballroom"], parts: "h" },
+    { name: "Cypress", rect: [160, 250, 72, 98], track: true, lines: ["Cypress"] },
+    { name: "Dogwood", rect: [235, 250, 70, 98], track: true, lines: ["Dogwood"] },
+    { name: "Loblolly", rect: [308, 250, 71, 98], track: true, lines: ["Loblolly"] },
+    { name: "Redbud", rect: [382, 250, 72, 98], track: true, lines: ["Redbud"] },
+    { name: "Oklahoma River Boardroom", circle: [105, 56, 40], fill: "#d6ddbd", lines: ["Oklahoma", "River", "Boardroom"] },
+    { name: "Red River Boardroom", rect: [176, 66, 73, 60], fill: "#d6ddbd", lines: ["Red River", "Boardroom"] },
+  ];
+  const HALLS = [
+    { poly: [[20, 104], [145, 46], [172, 64], [172, 250], [156, 250], [156, 348], [86, 348], [86, 300], [22, 236]] },
+    { rect: [172, 186, 348, 64] },
+    { rect: [516, 42, 50, 306] },
+  ];
+  const REST = [ { rect: [186, 130, 63, 52] }, { rect: [457, 250, 61, 76] }, { rect: [477, 329, 41, 19], family: true } ];
+  const SERVICE = [ { rect: [88, 303, 66, 45] }, { rect: [134, 272, 20, 28] } ];
+  let mapFocus = null;
+
+  const NS = "http://www.w3.org/2000/svg";
+  const sv = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  function shape(o, attrs) {
+    if (o.circle) { const [cx, cy, r] = o.circle; const [x, y] = turn(cx, cy); return sv("circle", { cx: x, cy: y, r, ...attrs }); }
+    if (o.poly) return sv("polygon", { points: o.poly.map(([x, y]) => turn(x, y).join(",")).join(" "), ...attrs });
+    const [x, y, w, h] = o.rect; return sv("rect", { x: H - y - h, y: x, width: h, height: w, rx: 6, ...attrs });
+  }
+  const centerOf = (o) => o.circle ? turn(o.circle[0], o.circle[1]) : turn(o.rect[0] + o.rect[2] / 2, o.rect[1] + o.rect[3] / 2);
+  function label(g, [cx, cy], rows) {
+    const total = rows.reduce((a, r) => a + r.h, 0); let y = cy - total / 2;
+    rows.forEach((r) => { y += r.h; const t = sv("text", { x: cx, y: y - r.h * 0.28, "text-anchor": "middle", class: r.cls }); t.textContent = r.text; g.appendChild(t); });
+  }
+  const roomOf = (s) => s.room || (s.track && trackOf(s.track) && s.kind !== "block" ? trackOf(s.track).room : null);
+  const inRoom = (name) => sessions.filter((s) => s.day === day && s.kind !== "block" && roomOf(s) === name).sort((a, b) => a.starts.localeCompare(b.starts));
+  const isLive = (s) => now.day === s.day && s.starts <= now.time && now.time < s.ends;
+
+  function renderMap() {
+    const days = $("mapDays"); days.textContent = "";
+    P.days.forEach((d) => { const b = el("button", null, `${d.name.slice(0, 3)} ${Number(d.date.slice(8))}`); b.type = "button"; b.setAttribute("aria-pressed", String(d.date === day));
+      b.addEventListener("click", () => { day = d.date; mapFocus = null; renderMap(); renderSchedule(); }); days.appendChild(b); });
+    const svg = sv("svg", { viewBox: `0 0 ${H} 800`, role: "img", "aria-label": "Map of the OKANA meeting level" });
+    HALLS.forEach((o) => svg.appendChild(shape(o, { fill: "#efe9db" })));
+    { const [px, py] = turn(345, 218); const t = sv("text", { x: px, y: py + 4, "text-anchor": "middle", class: "sm", transform: `rotate(-90 ${px} ${py})` }); t.textContent = "Prefunction"; svg.appendChild(t); }
+    label(svg, turn(80, 190), [{ text: "Welcome", cls: "sm", h: 13 }]);
+    SERVICE.forEach((o) => svg.appendChild(shape(o, { fill: "#dedcd6" })));
+    REST.forEach((o) => { svg.appendChild(shape(o, { fill: "#c9cbcf" })); if (!o.family) label(svg, centerOf(o), [{ text: "Rest-", cls: "sm", h: 12 }, { text: "rooms", cls: "sm", h: 12 }]); });
+    MAP_ROOMS.forEach((r) => {
+      const t = r.track ? trackRoom(r.name) : null;
+      const list = inRoom(r.name), live = list.some(isLive);
+      const g = sv("g", { class: "tap" + (live ? " live" : "") + (mapFocus === r.name ? " focus" : ""), tabindex: "0", role: "button", "aria-label": r.name + (live ? ", happening now" : "") });
+      g.appendChild(shape(r, { class: "rm", fill: t ? t.color : r.fill, "fill-opacity": t ? 0.24 : 1 }));
+      if (r.parts === "v") [343, 429].forEach((x) => { const [a, b] = [turn(x, 44), turn(x, 184)]; g.appendChild(sv("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "#fff", "stroke-width": 2, "stroke-dasharray": "4 4" })); });
+      if (r.parts === "h") [144, 246].forEach((y) => { const [a, b] = [turn(568, y), turn(768, y)]; g.appendChild(sv("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "#fff", "stroke-width": 2, "stroke-dasharray": "4 4" })); });
+      const rows = r.lines.map((x) => ({ text: x, cls: r.circle || r.name === "Red River Boardroom" ? "sm" : "nm", h: r.circle || r.name === "Red River Boardroom" ? 13 : 17 }));
+      if (r.extra) rows.push({ text: r.extra, cls: "ex", h: 16 });
+      if (t) rows.push({ text: SHORT[t.name] || t.name, cls: "sm", h: 14 });
+      if (live) rows.push({ text: "NOW", cls: "livetag", h: 15 });
+      label(g, centerOf(r), rows);
+      const open = () => openRoom(r);
+      g.addEventListener("click", open);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      svg.appendChild(g);
+    });
+    const box = $("mapBox"); box.textContent = ""; box.appendChild(svg);
+    const lg = $("mapLegend"); lg.textContent = "";
+    [["#ecdcb6", "Exhibit hall"], ["#cbd5e3", "General sessions & meals"], ...P.tracks.map((t) => [t.color, t.name + " track"]), ["#c9cbcf", "Restrooms"]].forEach(([c, n]) => {
+      const sp = el("span"); const i = el("i"); i.style.background = c; if (P.tracks.some((t) => t.color === c)) i.style.opacity = ".45"; sp.append(i, document.createTextNode(n)); lg.appendChild(sp); });
+  }
+
+  function openRoom(r) {
+    const body = $("sheetBody"); body.textContent = "";
+    const t = r.track ? trackRoom(r.name) : null;
+    body.appendChild(el("div", "eye", t ? `Breakout room · ${t.name}` : r.name === "Sunset Ballroom" ? "Exhibit hall" : "Room"));
+    body.appendChild(el("h2", null, r.name)).id = "sheetTitle";
+    const d = P.days.find((x) => x.date === day);
+    const list = inRoom(r.name);
+    body.appendChild(el("p", "desc", list.length ? `${d.name}, June ${Number(day.slice(8))}` : `Nothing is scheduled here on ${d.name}.`));
+    if (list.length) {
+      const ul = el("ul", "roomlist");
+      list.forEach((s) => { const li = el("li"), b = el("button", isLive(s) ? "on" : null); b.type = "button";
+        const txt = el("div"); txt.append(el("b", null, s.title)); if (s.speakers) txt.append(el("small", null, s.speakers));
+        b.append(el("span", "t", fmtAmPm(s.starts)), txt); b.addEventListener("click", () => openSession(s)); li.appendChild(b); ul.appendChild(li); });
+      body.appendChild(ul);
+    }
+    const btns = el("div", "btns");
+    if (r.name === "Sunset Ballroom") { const v = el("button", "btn", "See exhibitors"); v.type = "button"; v.addEventListener("click", () => { closeSheet(); location.hash = "#vendors"; }); btns.appendChild(v); }
+    const close = el("button", "btn gold", "Done"); close.type = "button"; close.addEventListener("click", closeSheet); btns.appendChild(close);
+    body.appendChild(btns);
+    openSheet();
+  }
+  $("vendMap").addEventListener("click", () => { mapFocus = "Sunset Ballroom"; });
+
   /* ---------- sheet ---------- */
   let lastFocus = null;
   function openSheet() { lastFocus = document.activeElement; $("scrim").classList.add("open"); $("sheet").classList.add("open"); $("sheet").focus(); }
@@ -492,13 +632,15 @@
 
   /* ---------- tabs ---------- */
   function route() {
-    const tab = ["schedule", "vendors", "passport"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "schedule";
+    const tab = ["schedule", "map", "vendors", "passport"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "schedule";
     document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.id !== tab));
     document.querySelectorAll(".tabbar a").forEach((a) => {
       if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     if (tab === "passport") renderPassport();
-    scrollTo({ top: 0 });
+    if (tab === "map") renderMap();
+    if (tab === "map" && mapFocus) { const f = document.querySelector("#mapBox .focus"); if (f) setTimeout(() => f.scrollIntoView({ block: "center", behavior: "smooth" }), 60); else scrollTo({ top: 0 }); }
+    else scrollTo({ top: 0 });
   }
   addEventListener("hashchange", route);
 
@@ -525,6 +667,8 @@
       if (c) { sessions = c.sessions; vendors = c.vendors; paths = c.paths || []; $("offline").hidden = false; }
     }
     renderSchedule(); renderVendors(); renderPaths();
+    if (location.hash === "#map") renderMap();
+    setInterval(() => { if (!document.hidden && location.hash === "#map" && !$("sheet").classList.contains("open")) { Object.assign(now, okNow()); renderMap(); } }, 60000); // keep "now" current
     checkVote(); setInterval(() => { if (!document.hidden) checkVote(); }, 30000);
   })();
   // the voting banner shows only while the ballot is open and this phone's passport hasn't voted
