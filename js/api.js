@@ -87,6 +87,18 @@
         out.push(...page); if (page.length < 1000) return out;
       }
     },
+    drawingCounts: async (day, beforeIso) => must(await client().rpc("drawing_counts", { p_day: day, p_before: beforeIso })),
+    listWinners: async (day) =>
+      must(await client().from("winners").select("id, event_day, attendee_id, prize, drawn_at, drawn_by, attendees(name, municipality, reg_id)")
+        .eq("event_day", day).order("drawn_at"))
+        .map((w) => ({ ...w, ...(w.attendees || {}) })),
+    addWinner: async (row) => {
+      const { error } = await client().from("winners").insert(row);
+      if (error && error.code === "23505") throw new Error("They've already won a prize today.");
+      if (error) throw new Error(error.message);
+    },
+    removeWinner: async (id) => must(await client().from("winners").delete().eq("id", id)),
+    updateAttendee: async (id, patch) => must(await client().from("attendees").update(patch).eq("id", id).select().single()),
     addStaffStamp: async (attendeeId, vendorId, day, email) => {
       const rows = must(await client().from("stamps").upsert(
         { attendee_id: attendeeId, vendor_id: vendorId, event_day: day, source: "staff", added_by: email },
@@ -108,6 +120,8 @@
       ["1003", "Casey Lee", "Norman", null], ["1004", "Morgan Hill", "Tulsa", "morgan@example.com"],
     ].map(([reg_id, name, municipality, email], i) => ({ id: "att-" + i, reg_id, name, municipality, email, eligible: true, pass_token: "pass" + reg_id }));
     db.stamps = db.stamps || [];
+    db.winners = db.winners || [];
+    if (db.settings.cutoff_minutes == null) db.settings.cutoff_minutes = 60;
     db.vendors.forEach((v, i) => { if (!v.booth_code) v.booth_code = CODES[i] || newCode(); });
     return db;
   };
@@ -241,6 +255,28 @@
       });
       return wait(Object.values(by).sort((a, b) => b.visits - a.visits));
     },
+    drawingCounts: async (day, beforeIso) => {
+      const db = load(), by = {}, cut = Date.parse(beforeIso);
+      db.stamps.filter((s) => s.event_day === day && Date.parse(s.stamped_at) <= cut).forEach((s) => {
+        const a = db.attendees.find((x) => x.id === s.attendee_id); if (!a) return;
+        const r = by[a.id] = by[a.id] || { attendee_id: a.id, reg_id: a.reg_id, name: a.name, municipality: a.municipality, eligible: a.eligible,
+          visits: 0, flagged: 0, staff_added: 0, last_stamp: null, won: db.winners.some((w) => w.event_day === day && w.attendee_id === a.id) };
+        r.visits++; if (s.flagged) r.flagged++; if (s.source === "staff") r.staff_added++;
+        if (!r.last_stamp || s.stamped_at > r.last_stamp) r.last_stamp = s.stamped_at;
+      });
+      return wait(Object.values(by));
+    },
+    listWinners: async (day) => {
+      const db = load();
+      return wait(db.winners.filter((w) => w.event_day === day).map((w) => ({ ...w, ...(db.attendees.find((a) => a.id === w.attendee_id) || {}), id: w.id })));
+    },
+    addWinner: async (row) => {
+      const db = load();
+      if (db.winners.some((w) => w.event_day === row.event_day && w.attendee_id === row.attendee_id)) throw new Error("They've already won a prize today.");
+      db.winners.push({ id: "win-" + Math.random().toString(36).slice(2), drawn_at: new Date().toISOString(), ...row }); store(db); return wait();
+    },
+    removeWinner: async (id) => { const db = load(); db.winners = db.winners.filter((w) => w.id !== id); store(db); return wait(); },
+    updateAttendee: async (id, patch) => { const db = load(); const a = db.attendees.find((x) => x.id === id); Object.assign(a, patch); store(db); return wait(a); },
     addStaffStamp: async (attendeeId, vendorId, day, email) => {
       const db = load();
       if (db.stamps.some((s) => s.attendee_id === attendeeId && s.vendor_id === vendorId && s.event_day === day)) return "already";
