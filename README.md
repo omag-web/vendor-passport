@@ -50,8 +50,9 @@ Serve the folder over http for the best results (`npx serve .` or `python3 -m ht
    `vercel.json` adds security headers and keeps the admin and vendor pages out of search engines.
    Both hosts can run at once against the same database. Vendor links follow the address admin is opened on.
    **Pull request previews on Vercel use the live database**, so treat them as live.
-6. **Booth QR address.** Set `PASSPORT_URL` in `config.js` to the final public address (for example a custom
-   domain on Vercel) before printing any signs. The Booth signs page shows the address the QR codes open.
+6. **Booth QR address.** Every booth QR code opens `https://omag50.vercel.app/passport.html` (`PASSPORT_URL` in
+   `config.js`), whichever host the sign page is printed from. Signs can't change once printed, so keep the
+   `omag50` project name on Vercel. The Booth signs page shows the address the QR codes open.
 
 ### Updating an existing database
 

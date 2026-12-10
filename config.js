@@ -11,5 +11,5 @@ window.PASSPORT_CONFIG = {
   // The ONE address printed in every booth QR code, whichever host the sign page is opened on.
   // Signs can't change once printed: set this to the final address (e.g. the Vercel custom domain)
   // before printing.
-  PASSPORT_URL: "https://omag-web.github.io/vendor-passport/passport.html",
+  PASSPORT_URL: "https://omag50.vercel.app/passport.html",
 };
