@@ -7,29 +7,47 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Host+Grotesk:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/styles.css">
 <style>
-  .hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding-top: 24px; }
-  .hero img { width: min(320px, 70vw); height: auto; }
-  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
-  .links a { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--cream); }
-  .links a:hover { box-shadow: var(--rim), 0 0 0 1px rgba(212,176,106,.5); }
-  .links strong { font: 700 20px/1.2 var(--serif); }
-  .links span { color: var(--c60); font-size: 15px; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 44px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 48px; align-items: center; padding: 56px 0 40px; }
+  .hero h1 { font-size: clamp(44px, 7vw, 76px); }
+  .hero h1 em { font-style: italic; color: var(--ink-2); }
+  .hero p { font-size: 17px; max-width: 46ch; margin: 22px 0 0; }
+  .pass { position: relative; aspect-ratio: 1.6 / 1; border-radius: 24px; padding: 24px 26px; color: #fff; display: flex; flex-direction: column; justify-content: space-between;
+    background: radial-gradient(120% 90% at 100% 0%, #24364f, var(--navy) 60%);
+    box-shadow: inset 0 0 0 1px rgba(217,191,140,.35), inset 0 0 0 5px var(--navy), inset 0 0 0 5.6px rgba(217,191,140,.22), 0 30px 50px -24px rgba(27,42,64,.6);
+    transform: rotate(-3deg); }
+  .pass .b { font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+  .pass .b b { font: 400 18px/1 var(--serif); letter-spacing: 0; color: var(--gold-hi); margin-left: 2px; }
+  .pass .n { font: 400 34px/1.05 var(--serif); }
+  .pass .s { font-size: 13px; color: rgba(255,255,255,.65); }
+  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; border-top: 1px solid var(--line); padding-top: 28px; }
+  .links a { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink); padding: 22px; border-radius: 22px; background: var(--white);
+    box-shadow: 0 0 0 1px var(--line); transition: box-shadow .25s var(--ease), transform .25s var(--ease); }
+  .links a:hover { box-shadow: 0 0 0 1px var(--ink-3), 0 16px 30px -20px rgba(19,20,22,.35); transform: translateY(-2px); }
+  .links strong { font: 400 26px/1.1 var(--serif); display: flex; justify-content: space-between; align-items: center; }
+  .links span { color: var(--ink-2); font-size: 14px; }
+  @media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); padding-top: 32px; } .pass { max-width: 360px; } }
 </style>
 </head>
 <body>
 <main class="wrap">
+  <div class="top"><span class="mark">OMAG <b>50</b></span><span class="kicker" style="margin:0">Vendor Passport</span></div>
   <section class="hero">
-    <img src="assets/omag50-logo.webp" alt="OMAG 50: Risk, Resilience, and the Road Ahead" width="320" height="247">
-    <div class="kicker">Vendor Passport</div>
-    <h1>Visit 8 booths a day. Win daily prizes.</h1>
-    <p class="muted" style="max-width: 56ch; margin: 0">The digital vendor passport for OMAG's 50th anniversary conference. Attendees scan booth QR codes with their phone, no app needed. Vendors: use the private link OMAG emailed you to set up your booth card.</p>
+    <div>
+      <h1>Eight booths.<br>One drawing.<br><em>Every day.</em></h1>
+      <p class="muted">The digital vendor passport for OMAG's 50th anniversary conference. Attendees scan booth codes with their phone, no app needed. Vendors: use the private link OMAG emailed you to set up your booth card.</p>
+    </div>
+    <div class="pass" aria-hidden="true">
+      <span class="b">OMAG <b>50</b></span>
+      <div><div class="n">Your name</div><div class="s">Your municipality</div></div>
+    </div>
   </section>
   <nav class="links" aria-label="Pages">
-    <a class="panel" href="prototype/"><strong>See the passport</strong><span>Clickable preview of the attendee passport and the daily drawing screen.</span></a>
-    <a class="panel" href="admin.html"><strong>Staff: vendor cards</strong><span>Import vendors, send links, review and approve booth cards.</span></a>
+    <a href="prototype/"><strong>See the passport <span aria-hidden="true">→</span></strong><span>Clickable preview of the attendee passport and the daily drawing screen.</span></a>
+    <a href="admin.html"><strong>Staff sign in <span aria-hidden="true">→</span></strong><span>Import vendors, send their links, and review booth cards.</span></a>
   </nav>
 </main>
 </body>
