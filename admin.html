@@ -42,6 +42,10 @@
   .btn.del-go:hover { background: #8f1c22; }
   .confirm { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fdf3f2; box-shadow: inset 0 0 0 1px rgba(180,35,42,.25); }
   .confirm p { margin: 0; font-size: 14px; color: #7c1a1f; }
+  .boothcode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 10px 10px 16px; border-radius: 18px; background: var(--paper); margin-bottom: 14px; }
+  .boothcode > div { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .boothcode .sub { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+  .boothcode b { font-size: 17px; letter-spacing: .24em; font-weight: 600; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
   @media (max-width: 640px) { .hide-sm { display: none; } }
 </style>
@@ -52,6 +56,7 @@
     <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
     <div><div class="kicker">Vendor Passport · Admin</div><h1>Vendor cards</h1></div>
     <span class="grow"></span>
+    <nav class="adminnav" id="nav" hidden><a href="admin.html" aria-current="page">Vendors</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a></nav>
     <button class="btn small" id="signout" hidden>Sign out</button>
   </header>
 
@@ -113,6 +118,11 @@
   <div class="kicker" style="margin-bottom: 4px">Review</div>
   <h2 data-k="company"></h2>
   <p class="num" data-k="contact" style="margin: 4px 0 12px"></p>
+  <div class="boothcode">
+    <div><span class="sub">Booth code</span><b data-k="code"></b></div>
+    <a class="btn small" data-k="sign" target="_blank" rel="noopener">Print sign</a>
+    <button class="btn small" type="button" data-k="copyBooth">Copy QR link</button>
+  </div>
   <div class="phone"><div data-k="card"></div></div>
   <form data-k="form" novalidate>
     <div class="field"><label for="d_short_name">Display name</label><input id="d_short_name" name="short_name" type="text"><span class="err" data-err="short_name"></span></div>
@@ -170,21 +180,7 @@
   const when = (iso) => iso ? new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" }) : "—";
 
   /* ---------- CSV ---------- */
-  function parseCSV(text) {
-    const delim = text.includes("\t") ? "\t" : ",";
-    const rows = []; let row = [], cell = "", q = false;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
-      else if (ch === '"') q = true;
-      else if (ch === delim) { row.push(cell); cell = ""; }
-      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
-      else cell += ch;
-    }
-    if (cell || row.length) { row.push(cell); rows.push(row); }
-    return rows.filter((r) => r.some((c) => c.trim()));
-  }
-  const csvCell = (s) => { s = s == null ? "" : String(s); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const parseCSV = API.parseCSV, csvCell = API.csvCell;
   async function copy(text, msg) {
     try { await navigator.clipboard.writeText(text); toast(msg); }
     catch (e) { toast("Couldn't copy. Your browser blocked the clipboard."); }
@@ -233,6 +229,10 @@
     const k = (n) => d.querySelector(`[data-k="${n}"]`);
     k("company").textContent = v.company;
     k("contact").textContent = [v.contact_name, v.contact_email, LABEL[v.status]].filter(Boolean).join(" · ");
+    k("code").textContent = v.booth_code || "—";
+    k("sign").href = "signs.html?id=" + encodeURIComponent(v.id);
+    const qrLink = `${cfg.PASSPORT_URL || new URL("passport.html", location.href).href.split("?")[0]}?b=${v.booth_code}`;
+    k("copyBooth").addEventListener("click", () => copy(qrLink, v.status === "approved" ? "QR link copied" : "QR link copied. It shows the card once the vendor is approved."));
     const form = k("form");
     const sel = form.elements.category;
     API.CATEGORIES.forEach((c) => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
@@ -349,7 +349,7 @@
       if (me && me.notAdmin) { $("loginErr").hidden = false; $("loginErr").textContent = `${me.email} isn't on the admin list. Add them in the admins table.`; }
       return;
     }
-    $("login").hidden = true; $("app").hidden = false; $("signout").hidden = false;
+    $("login").hidden = true; $("app").hidden = false; $("signout").hidden = false; $("nav").hidden = false;
     await loadAll();
   }
   $("login").addEventListener("submit", async (e) => {

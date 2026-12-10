@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booth signs · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1280px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 22px; }
+  .grow { flex: 1 1 auto; }
+  .pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; }
+  .holder { display: flex; flex-direction: column; gap: 8px; }
+  .holder .num { font-size: 13px; color: var(--ink-3); }
+
+  /* One letter-size sheet = one table tent. Fold along the middle: both halves read upright. */
+  .sheet { width: 8.5in; height: 11in; background: #fff; display: grid; grid-template-rows: 1fr 1fr; color: var(--ink);
+    transform-origin: top left; }
+  .scaler { width: 100%; aspect-ratio: 8.5 / 11; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px var(--line), 0 18px 30px -22px rgba(19,20,22,.35); background: #fff; }
+  .half { position: relative; display: grid; grid-template-columns: 1fr 2.9in; align-items: center; gap: .4in; padding: .55in .6in; }
+  .half.flip { transform: rotate(180deg); }
+  .half + .half::before { content: ""; position: absolute; left: .35in; right: .35in; top: 0; border-top: 1px dashed #d6d3cb; }
+  .t-top { display: flex; align-items: center; gap: 12px; }
+  .t-top img.mark { width: .95in; height: auto; }
+  .t-top .k { font: 600 9pt var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); }
+  .t-logo { width: .8in; height: .8in; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; display: flex; align-items: center; justify-content: center; margin: .25in 0 .12in; }
+  .t-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .t-name { font: 400 54pt/0.98 var(--serif); letter-spacing: -.01em; margin: .3in 0 .14in; overflow-wrap: anywhere; }
+  .t-logo + .t-name { margin-top: 0; }
+  .t-booth { font: 600 11pt var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+  .t-how { font: 400 12pt/1.4 var(--sans); color: var(--ink-2); margin-top: .22in; max-width: 3.4in; }
+  .t-qr { display: flex; flex-direction: column; align-items: center; gap: .1in; }
+  .t-qr svg { width: 2.9in; height: 2.9in; display: block; }
+  .t-code { font: 600 11pt var(--sans); letter-spacing: .32em; color: var(--ink); }
+  .t-code small { display: block; text-align: center; font: 500 7.5pt var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 2px; }
+
+  @media print {
+    @page { size: letter portrait; margin: 0; }
+    html, body { background: #fff; }
+    .noprint { display: none !important; }
+    .wrap { max-width: none; padding: 0; margin: 0; }
+    .pages { display: block; }
+    .holder .num { display: none; }
+    .scaler { width: auto; aspect-ratio: auto; overflow: visible; border-radius: 0; box-shadow: none; }
+    .sheet { transform: none !important; break-after: page; }
+    .t-booth { color: #000; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand noprint">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
+    <div><div class="kicker">Vendor Passport · Admin</div><h1>Booth signs</h1></div>
+    <span class="grow"></span>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="signs.html" aria-current="page">Booth signs</a><a href="draw.html">Drawing</a></nav>
+  </header>
+
+  <p class="muted noprint" id="loading">Loading…</p>
+  <section id="app" hidden>
+    <div class="bar noprint">
+      <select id="which" aria-label="Which vendors" style="width: auto">
+        <option value="approved">Approved vendors</option>
+        <option value="all">All vendors</option>
+      </select>
+      <input id="q" type="text" placeholder="Search" style="max-width: 260px" aria-label="Search">
+      <span class="grow"></span>
+      <span class="muted" id="count"></span>
+      <button class="btn gold small" id="print">Print signs</button>
+    </div>
+    <p class="muted noprint" style="margin: -8px 0 22px; max-width: 72ch">Each page is one table tent: print on heavy letter paper (110 lb cardstock), fold along the dashed line, and both sides read upright. The QR code and the six-letter code never change, so signs can be printed any time after a vendor is approved. Test-scan one before printing them all.</p>
+    <div class="pages" id="pages"></div>
+    <p class="muted noprint" id="empty" hidden>No vendors match. Signs print for approved vendors; switch to “All vendors” to preview the rest.</p>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const cfg = window.PASSPORT_CONFIG || {};
+  const base = cfg.PASSPORT_URL || new URL("passport.html", location.href).href.split("?")[0];
+  const only = new URLSearchParams(location.search).get("id");
+  let vendors = [];
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const SVG = "http://www.w3.org/2000/svg";
+
+  function qrSvg(text) {
+    const q = qrcode(0, "M"); q.addData(text); q.make();
+    const n = q.getModuleCount(), m = 2, size = n + m * 2;
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`); svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code");
+    let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    const bg = document.createElementNS(SVG, "rect"); bg.setAttribute("width", size); bg.setAttribute("height", size); bg.setAttribute("fill", "#fff");
+    const p = document.createElementNS(SVG, "path"); p.setAttribute("d", d); p.setAttribute("fill", "#131416");
+    svg.append(bg, p); return svg;
+  }
+
+  function nameSize(name) {
+    const n = name.length;
+    return n <= 9 ? 60 : n <= 13 ? 50 : n <= 18 ? 40 : n <= 24 ? 32 : 26;
+  }
+
+  function half(v, flip) {
+    const h = el("div", "half" + (flip ? " flip" : ""));
+    const left = el("div");
+    const top = el("div", "t-top");
+    const mark = el("img", "mark"); mark.src = "assets/omag50-logo-light.webp"; mark.alt = "OMAG 50";
+    top.append(mark, el("span", "k", "Vendor Passport"));
+    left.appendChild(top);
+    if (v.logo_data && /^data:image\/(png|jpeg|webp);base64,/.test(v.logo_data)) {
+      const lw = el("div", "t-logo"); const i = el("img"); i.src = v.logo_data; i.alt = ""; lw.appendChild(i); left.appendChild(lw);
+    }
+    const name = v.short_name || v.company;
+    const nm = el("div", "t-name", name); nm.style.fontSize = nameSize(name) + "pt";
+    left.appendChild(nm);
+    if (v.booth) left.appendChild(el("div", "t-booth", "Booth " + v.booth));
+    left.appendChild(el("div", "t-how", "Scan with your phone's camera to stamp your Vendor Passport. Visit enough booths in a day and you're in that day's drawing."));
+    const right = el("div", "t-qr");
+    right.appendChild(qrSvg(`${base}?b=${v.booth_code}`));
+    const code = el("div", "t-code"); code.appendChild(el("small", null, "No camera? Enter code")); code.appendChild(document.createTextNode(v.booth_code));
+    right.appendChild(code);
+    h.append(left, right);
+    return h;
+  }
+
+  function fit() {
+    document.querySelectorAll(".scaler").forEach((s) => {
+      const sheet = s.firstElementChild; sheet.style.transform = `scale(${s.clientWidth / sheet.offsetWidth})`;
+    });
+  }
+
+  function render() {
+    const q = $("q").value.trim().toLowerCase(), which = $("which").value;
+    const list = vendors.filter((v) => (only ? v.id === only : true) &&
+      (which === "all" || v.status === "approved") &&
+      (!q || [v.company, v.short_name, v.booth].some((s) => s && String(s).toLowerCase().includes(q))))
+      .sort((a, b) => (parseInt(a.booth, 10) || 9999) - (parseInt(b.booth, 10) || 9999) || a.company.localeCompare(b.company));
+    const host = $("pages"); host.textContent = "";
+    for (const v of list) {
+      const holder = el("div", "holder");
+      holder.appendChild(el("div", "num", `${v.short_name || v.company}${v.booth ? " · Booth " + v.booth : ""}${v.status !== "approved" ? " · not approved yet" : ""}`));
+      const scaler = el("div", "scaler"), sheet = el("div", "sheet");
+      sheet.append(half(v, true), half(v, false));
+      scaler.appendChild(sheet); holder.appendChild(scaler); host.appendChild(holder);
+    }
+    $("count").textContent = `${list.length} ${list.length === 1 ? "sign" : "signs"}`;
+    $("empty").hidden = list.length > 0; $("print").disabled = !list.length;
+    requestAnimationFrame(fit);
+  }
+
+  (async () => {
+    const me = await API.currentAdmin();
+    if (!me || me.notAdmin) { location.href = "admin.html"; return; }
+    vendors = await API.listVendors();
+    if (only) $("which").value = "all";
+    $("loading").hidden = true; $("app").hidden = false;
+    render();
+  })();
+  $("which").addEventListener("change", render);
+  $("q").addEventListener("input", render);
+  $("print").addEventListener("click", () => print());
+  addEventListener("resize", fit);
+  addEventListener("beforeprint", () => document.querySelectorAll(".sheet").forEach((s) => (s.style.transform = "none")));
+  addEventListener("afterprint", fit);
+}
+</script>
+</body>
+</html>

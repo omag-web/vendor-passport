@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vendor Passport · OMAG 50</title>
+<meta name="theme-color" content="#f6f5f1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .col { max-width: 440px; margin: 0 auto; padding: 20px 18px 56px; display: flex; flex-direction: column; gap: 18px; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .top img { width: 84px; height: auto; }
+  .top .kicker { margin: 0; }
+
+  /* the pass: navy card, the one strong colour on the page */
+  .pass { position: relative; border-radius: 24px; padding: 22px 22px 20px; color: #fff; overflow: hidden;
+    background: radial-gradient(120% 90% at 100% 0%, #24364f 0%, #1b2a40 60%); box-shadow: 0 0 0 1px rgba(217,191,140,.35), 0 24px 40px -24px rgba(27,42,64,.6); }
+  .pass .kicker { color: rgba(255,255,255,.55); margin-bottom: 4px; }
+  .pass-name { font: 400 30px/1.05 var(--serif); margin: 0; overflow-wrap: anywhere; }
+  .pass-town { font-size: 14px; color: rgba(255,255,255,.7); margin-top: 2px; }
+  .pass-count { display: flex; align-items: baseline; gap: 8px; margin-top: 20px; }
+  .pass-count b { font: 400 54px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .pass-count span { font-size: 14px; color: rgba(255,255,255,.7); }
+  .dots { display: grid; grid-template-columns: repeat(var(--n, 8), 1fr); gap: 6px; margin-top: 12px; }
+  .dots i { height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); transition: background .5s var(--ease); }
+  .dots i.on { background: var(--gold-hi); }
+  .pass.done { box-shadow: 0 0 0 1px var(--gold-hi), 0 24px 40px -24px rgba(168,130,63,.7); }
+
+  .status { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; }
+  .status .dot { width: 28px; height: 28px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: #fff; background: var(--gold); }
+  .status.repeat .dot, .status.closed .dot { background: var(--slate); }
+  .status.win { background: #fbf7ee; box-shadow: inset 0 0 0 1px rgba(168,130,63,.4); }
+
+  .sheet { display: flex; flex-direction: column; gap: 12px; }
+  .sheet .vcard { box-shadow: 0 0 0 1px var(--line), 0 18px 36px -24px rgba(19,20,22,.3); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 18px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; }
+  .row small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
+  .sw { width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 3px; background: #e4e2dc; cursor: pointer; display: flex; flex: none; }
+  .sw span { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .25s var(--spring); }
+  .sw[aria-checked=true] { background: var(--navy); }
+  .sw[aria-checked=true] span { transform: translateX(20px); }
+  .btns { display: flex; gap: 10px; } .btns .btn { flex: 1; }
+
+  .list { list-style: none; margin: 0; padding: 6px 0; border-radius: 20px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); }
+  .list li { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+  .list li + li { border-top: 1px solid var(--line); }
+  .badge { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; font: 400 17px var(--serif); }
+  .badge img { width: 100%; height: 100%; object-fit: contain; }
+  .list .nm { font-weight: 500; } .list .sub { font-size: 12px; color: var(--ink-3); }
+  .list .empty { color: var(--ink-3); font-size: 14px; justify-content: center; padding: 18px 16px; }
+
+  .code { display: flex; gap: 8px; }
+  .code input { text-transform: uppercase; letter-spacing: .2em; font-weight: 600; text-align: center; }
+  .code .btn { flex: none; }
+  .fine { font-size: 12px; color: var(--ink-3); text-align: center; margin: 0; }
+  .link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main class="col">
+  <div class="top">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="84" height="65">
+    <div class="kicker">Vendor Passport</div>
+  </div>
+
+  <p class="muted" id="loading">Loading…</p>
+  <div class="banner bad" id="error" hidden></div>
+
+  <!-- the attendee's pass -->
+  <section class="pass" id="pass" hidden aria-live="polite">
+    <div class="kicker" id="passDay">Today</div>
+    <h1 class="pass-name" id="passName"></h1>
+    <div class="pass-town" id="passTown"></div>
+    <div class="pass-count"><b id="passCount">0</b><span id="passOf">of 8 booths today</span></div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+  </section>
+
+  <div class="status" id="status" hidden role="status"><span class="dot" id="statusDot">✓</span><span id="statusText"></span></div>
+
+  <!-- the vendor sheet after a scan -->
+  <section class="sheet" id="sheet" hidden>
+    <div id="card"></div>
+    <div class="row" id="shareRow" hidden>
+      <div>Share my contact with this vendor<small>Your name, city or town and email</small></div>
+      <button class="sw" id="share" role="switch" aria-checked="false" aria-label="Share my contact with this vendor"><span></span></button>
+    </div>
+    <div class="btns">
+      <button class="btn" id="undo" hidden>Undo</button>
+      <button class="btn gold" id="done">Done</button>
+    </div>
+    <p class="fine">Vendor information is provided by the vendor. A listing is not an endorsement by OMAG.</p>
+  </section>
+
+  <!-- today's stamps -->
+  <section id="today" hidden>
+    <div class="kicker">Today's stamps</div>
+    <ul class="list" id="stamps"></ul>
+  </section>
+
+  <!-- no passport on this phone yet -->
+  <section id="nopass" hidden>
+    <h1 style="font-size: 34px">Your passport</h1>
+    <p class="muted" style="margin: 10px 0 0">Visit eight vendor booths in a day to be entered in that day's drawing. Your passport isn't set up on this phone yet. Stop by the registration desk and we'll get you started.</p>
+  </section>
+
+  <form class="code" id="codeForm" hidden autocomplete="off">
+    <label class="sr" for="codeIn">Booth code</label>
+    <input id="codeIn" type="text" maxlength="6" placeholder="Booth code" inputmode="text" autocapitalize="characters" spellcheck="false">
+    <button class="btn" type="submit">Stamp</button>
+  </form>
+  <p class="fine" id="codeHint" hidden>Camera not working? Type the six-letter code printed on the booth sign.</p>
+  <p class="fine" id="signoutRow" hidden>Not you? <button class="link" id="signout">Remove this passport from this phone</button></p>
+  <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only. Try passport.html?p=pass1001&amp;b=KNSRGF after approving Acme in admin.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/card.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const PASS_KEY = "omag50-pass";
+  const params = new URLSearchParams(location.search);
+  const store = { get() { try { return localStorage.getItem(PASS_KEY); } catch (e) { return null; } },
+                  set(v) { try { localStorage.setItem(PASS_KEY, v); } catch (e) { /* private mode: lasts for this page only */ } },
+                  clear() { try { localStorage.removeItem(PASS_KEY); } catch (e) {} } };
+
+  // A passport link (?p=) is saved on the phone, then taken out of the address bar.
+  let pass = params.get("p") || store.get();
+  if (params.get("p")) store.set(params.get("p"));
+  const code = (params.get("b") || "").trim().toUpperCase();
+  history.replaceState(null, "", location.pathname);   // a refresh never re-runs a scan
+  if (!API.LIVE) $("demo").hidden = false;
+
+  let current = null, undoTimer = null;
+
+  function fail(msg) { $("error").textContent = msg; $("error").hidden = false; }
+  function status(kind, text) {
+    const s = $("status"); s.className = "status " + kind; s.hidden = false;
+    $("statusDot").textContent = kind === "stamped" || kind === "win" ? "✓" : kind === "closed" ? "…" : "=";
+    $("statusText").textContent = text;
+  }
+  function initials(name) { return (name || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(); }
+
+  function drawPass(p, count) {
+    $("pass").hidden = false;
+    $("passName").textContent = p.name;
+    $("passTown").textContent = p.municipality || "";
+    $("passDay").textContent = p.open ? new Date(p.day + "T12:00:00").toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) : "Stamps open on conference days";
+    $("passCount").textContent = count;
+    $("passOf").textContent = `of ${p.threshold} booths today`;
+    const dots = $("dots"); dots.textContent = ""; dots.style.setProperty("--n", p.threshold);
+    for (let i = 0; i < p.threshold; i++) { const d = document.createElement("i"); if (i < count) d.className = "on"; dots.appendChild(d); }
+    $("pass").classList.toggle("done", count >= p.threshold);
+  }
+
+  function drawList(p) {
+    const ul = $("stamps"); ul.textContent = "";
+    $("today").hidden = false;
+    if (!p.stamps.length) {
+      const li = document.createElement("li"); li.className = "empty";
+      li.textContent = p.open ? "No stamps yet today. Scan a booth sign to start." : "Stamps start on the first conference day.";
+      ul.appendChild(li); return;
+    }
+    for (const s of p.stamps.slice().reverse()) {
+      const li = document.createElement("li");
+      const b = document.createElement("span"); b.className = "badge";
+      if (s.logo_data && /^data:image\/(png|jpeg|webp);base64,/.test(s.logo_data)) { const i = new Image(); i.src = s.logo_data; i.alt = ""; b.appendChild(i); }
+      else b.textContent = initials(s.short_name);
+      const t = document.createElement("div");
+      const n = document.createElement("div"); n.className = "nm"; n.textContent = s.short_name;
+      const sub = document.createElement("div"); sub.className = "sub";
+      sub.textContent = [s.booth ? "Booth " + s.booth : null, new Date(s.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), s.shared ? "Contact shared" : null].filter(Boolean).join(" · ");
+      t.append(n, sub); li.append(b, t); ul.appendChild(li);
+    }
+  }
+
+  async function showPassport() {
+    $("sheet").hidden = true;
+    const p = await API.passportGet(pass);
+    if (!p) { store.clear(); pass = null; return showNoPass(); }
+    current = p;
+    drawPass(p, p.stamps.length); drawList(p);
+    if (p.stamps.length >= p.threshold) status("win", "You're in today's drawing. Keep visiting booths: everyone's welcome.");
+    $("codeForm").hidden = $("codeHint").hidden = $("signoutRow").hidden = false;
+  }
+
+  function showNoPass() {
+    $("pass").hidden = $("today").hidden = $("signoutRow").hidden = true;
+    $("nopass").hidden = false;
+  }
+
+  async function scan(c) {
+    $("error").hidden = true; $("status").hidden = true; clearInterval(undoTimer);
+    let r;
+    try { r = await API.passportStamp(pass, c); }
+    catch (err) { fail(err.message); return showPassport(); }
+    const p = await API.passportGet(pass); current = p;
+    drawPass(p, r.count); drawList(p);
+    const left = r.threshold - r.count;
+    if (r.status === "stamped") status(r.count >= r.threshold ? "win" : "stamped",
+      r.count >= r.threshold ? (r.count === r.threshold ? `That's ${r.threshold} booths! You're in today's drawing.` : `Stamped. ${r.count} booths today, and you're in the drawing.`)
+                             : `Stamped. ${left} more ${left === 1 ? "booth" : "booths"} for today's drawing.`);
+    else if (r.status === "repeat") status("repeat", "Already stamped today. Repeat visits don't add to your count.");
+    else status("closed", "Stamps open on the conference days. Here's who you'll find at this booth.");
+    showSheet(r.card, r.status);
+    const mine = p.stamps.find((s) => s.code === r.card.code);
+    $("shareRow").hidden = !mine;
+    $("share").setAttribute("aria-checked", String(Boolean(mine && mine.shared)));
+    if (r.status === "stamped") startUndo(r.card.code);
+  }
+
+  function showSheet(c) {
+    $("sheet").hidden = false;
+    VendorCard.renderCard($("card"), c);
+    $("card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function startUndo(c) {
+    let left = 5; const u = $("undo"); u.hidden = false; u.disabled = false; u.textContent = `Undo (${left})`;
+    u.onclick = async () => {
+      clearInterval(undoTimer); u.disabled = true;
+      const ok = await API.passportUndo(pass, c);
+      await showPassport(); status("repeat", ok ? "Stamp removed." : "That stamp can't be undone now.");
+    };
+    undoTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(undoTimer); u.hidden = true; } else u.textContent = `Undo (${left})`; }, 1000);
+  }
+
+  $("share").addEventListener("click", async () => {
+    const on = $("share").getAttribute("aria-checked") !== "true";
+    const c = $("card").dataset.code;
+    $("share").setAttribute("aria-checked", String(on));
+    try { if (!(await API.passportShare(pass, c, on))) throw new Error("No stamp to attach this to."); await showPassportQuiet(); }
+    catch (err) { $("share").setAttribute("aria-checked", String(!on)); fail("Couldn't update: " + err.message); }
+  });
+  async function showPassportQuiet() { const p = await API.passportGet(pass); if (p) drawList(p); }
+  $("done").addEventListener("click", () => { clearInterval(undoTimer); $("undo").hidden = true; $("status").hidden = true; showPassport(); scrollTo({ top: 0, behavior: "smooth" }); });
+  $("codeForm").addEventListener("submit", (e) => {
+    e.preventDefault(); const c = $("codeIn").value.trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(c)) return fail("Booth codes are six letters and numbers, like K7M2QX.");
+    $("codeIn").value = ""; scan(c);
+  });
+  $("signout").addEventListener("click", () => { store.clear(); location.reload(); });
+
+  // keep the booth code with the card so the share switch knows which stamp it belongs to
+  const render = VendorCard.renderCard;
+  VendorCard.renderCard = (host, v) => { render(host, v); host.dataset.code = v.code || ""; };
+
+  (async () => {
+    try {
+      if (!pass) {
+        showNoPass();
+        if (code) { const c = await API.boothCard(code); if (c) { status("closed", "Here's who you'll find at this booth."); showSheet(c); $("done").hidden = true; } else fail("That booth code isn't active."); }
+      } else if (code) await scan(code);
+      else await showPassport();
+    } catch (err) { fail("Something went wrong: " + err.message); }
+    $("loading").hidden = true;
+  })();
+}
+</script>
+</body>
+</html>

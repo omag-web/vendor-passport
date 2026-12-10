@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily drawing · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1280px; }
+  .grow { flex: 1 1 auto; }
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+  @media (max-width: 1040px) { .main { grid-template-columns: minmax(0, 1fr); } }
+  .side { display: flex; flex-direction: column; gap: 20px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+  .stat { border-radius: 20px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); padding: 16px 18px; }
+  .stat b { display: block; font: 400 44px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--ink-2); }
+  .stat.key { background: var(--navy); color: #fff; box-shadow: none; }
+  .stat.key span { color: rgba(255,255,255,.7); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font: 500 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); padding: 0 10px 10px; }
+  td { padding: 11px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+  td.n { font-variant-numeric: tabular-nums; }
+  .tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .tag.ok { background: #fbf7ee; color: #7a5d27; box-shadow: inset 0 0 0 1px rgba(168,130,63,.35); }
+  .tag.flag { background: #fdf3f2; color: #7c1a1f; box-shadow: inset 0 0 0 1px rgba(180,35,42,.25); }
+  .tag.out { background: var(--paper); color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
+  .tag.staff { background: #eef1f6; color: #3c4b63; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .sub { font-size: 12px; color: var(--ink-3); }
+  .winners { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .winners li { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 18px; background: var(--paper); }
+  .winners li:first-child { background: var(--navy); color: #fff; }
+  .winners li:first-child .sub { color: rgba(255,255,255,.65); }
+  .winners .k { font: 600 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; min-width: 86px; color: var(--gold); }
+  .winners li:first-child .k { color: var(--gold-hi); }
+  .winners .nm { font: 400 24px/1.1 var(--serif); }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--navy); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .panel h2 { margin-bottom: 6px; }
+  .panel > .muted { margin: 0 0 14px; font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
+  @media (max-width: 640px) { .hide-sm { display: none; } .stats { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
+    <div><div class="kicker">Vendor Passport · Admin</div><h1>Daily drawing</h1></div>
+    <span class="grow"></span>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="signs.html">Booth signs</a><a href="draw.html" aria-current="page">Drawing</a></nav>
+  </header>
+
+  <p class="muted" id="loading">Loading…</p>
+  <section id="app" hidden>
+    <div class="main">
+      <div>
+        <div class="bar">
+          <label class="sr" for="day">Day</label>
+          <select id="day" style="width: auto"></select>
+          <button class="btn small" id="refresh">Refresh</button>
+          <span class="grow"></span>
+          <label class="check"><input type="checkbox" id="qualOnly" checked>Qualified only</label>
+          <button class="btn small" id="copyList">Copy list</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat key"><b id="sQual">0</b><span id="sQualL">qualified for the drawing</span></div>
+          <div class="stat"><b id="sActive">0</b><span>attendees with stamps</span></div>
+          <div class="stat"><b id="sFlag">0</b><span>flagged to check</span></div>
+        </div>
+
+        <div class="panel" style="margin-bottom: 20px">
+          <div class="bar">
+            <div><h2>Draw</h2><div class="sub" id="pool">Pool: 0 eligible attendees</div></div>
+            <span class="grow"></span>
+            <label class="sr" for="alts">Alternates</label>
+            <select id="alts" style="width: auto"><option value="0">No alternates</option><option value="2" selected>2 alternates</option><option value="4">4 alternates</option></select>
+            <button class="btn gold" id="drawBtn">Draw winner</button>
+          </div>
+          <ol class="winners" id="winners"></ol>
+          <p class="sub" id="drawNote" style="margin: 10px 0 0">Picks at random from attendees who reached the threshold and are marked eligible. Flagged entries stay in the pool and are marked, so check them before announcing. Nothing is saved: copy the result if you need a record.</p>
+          <div class="bar" id="drawCopyBar" hidden style="margin-top: 12px"><button class="btn small" id="drawCopy">Copy result</button></div>
+        </div>
+
+        <div class="panel" style="padding: 14px 8px; overflow-x: auto">
+          <table>
+            <thead><tr><th>Attendee</th><th class="hide-sm">Reg #</th><th>Booths</th><th></th><th class="hide-sm">Last stamp</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p class="muted" id="empty" hidden style="padding: 16px 10px; margin: 0"></p>
+        </div>
+      </div>
+
+      <aside class="side">
+        <form class="panel" id="manual" autocomplete="off">
+          <h2>Add a visit by hand</h2>
+          <p class="muted">The backup when a phone or scan fails. Confirm the visit with the vendor first. Counts for the day picked on the left.</p>
+          <div class="field"><label for="who">Attendee</label><input id="who" list="whoList" type="text" placeholder="Name, town or reg #"><datalist id="whoList"></datalist><span class="err" id="whoErr"></span></div>
+          <div class="field"><label for="booth">Booth</label><select id="booth"></select></div>
+          <div class="bar"><button class="btn gold small" type="submit">Add visit</button><button class="btn small" type="button" id="passLink">Copy their passport link</button></div>
+        </form>
+
+        <div class="panel">
+          <h2>Attendees</h2>
+          <p class="muted"><span id="attCount">0</span> loaded from registration. Paste the export with a header row: <code>reg_id, name, municipality, email</code> (also accepts first_name and last_name; add an <code>eligible</code> column with "no" for staff). Anyone already loaded is skipped.</p>
+          <textarea id="csv" style="min-height: 110px" placeholder="reg_id,name,municipality,email&#10;1001,Jordan Smith,Edmond,jordan@edmond.ok.gov"></textarea>
+          <div class="banner" id="importMsg" hidden style="margin: 12px 0 0"></div>
+          <div class="bar" style="margin-top: 12px"><button class="btn small" id="importGo">Import attendees</button></div>
+        </div>
+
+        <form class="panel" id="rules">
+          <h2>Rules</h2>
+          <p class="muted">Pending committee sign-off. Changes apply to scans from now on.</p>
+          <div class="row2">
+            <div class="field"><label for="threshold">Booths per day</label><input id="threshold" type="text" inputmode="numeric"></div>
+            <div class="field"><label for="flagSecs">Flag under (seconds)</label><input id="flagSecs" type="text" inputmode="numeric"></div>
+          </div>
+          <div class="field"><label for="days">Stamp days</label><input id="days" type="text"><span class="hint">Dates as YYYY-MM-DD, separated by commas. Scans on other days show the vendor card without a stamp.</span><span class="err" id="rulesErr"></span></div>
+          <button class="btn small" type="submit">Save rules</button>
+        </form>
+      </aside>
+    </div>
+  </section>
+  <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only.</p>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const cfg = window.PASSPORT_CONFIG || {};
+  const passBase = cfg.PASSPORT_URL || new URL("passport.html", location.href).href.split("?")[0];
+  let me, settings, attendees = [], vendors = [], counts = [], lastDraw = [];
+
+  if (!API.LIVE) $("demo").hidden = false;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function toast(msg) {
+    const t = $("toast"); t.textContent = "";
+    const c = el("span", "chip"); c.appendChild(el("span", "dot", "✓")); c.appendChild(document.createTextNode(msg)); t.appendChild(c);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.textContent = ""), 2600);
+  }
+  async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch (e) { toast("Couldn't copy. Your browser blocked the clipboard."); } }
+  const dayLabel = (d) => new Date(d + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  const localDay = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const threshold = () => Number(settings.threshold) || 8;
+  const qualified = () => counts.filter((r) => r.visits >= threshold());
+  const pool = () => qualified().filter((r) => r.eligible);
+  const whoText = (a) => `${a.name} · ${a.municipality || "—"} · #${a.reg_id}`;
+
+  /* ---------- day + list ---------- */
+  function fillDays() {
+    const days = (settings.stamp_days || []).slice().sort(), sel = $("day"), keep = sel.value;
+    sel.textContent = "";
+    days.forEach((d) => { const o = el("option", null, dayLabel(d)); o.value = d; sel.appendChild(o); });
+    sel.value = days.includes(keep) ? keep : days.includes(localDay()) ? localDay() : days[0] || "";
+  }
+
+  async function loadDay() {
+    counts = $("day").value ? await API.dailyCounts($("day").value) : [];
+    lastDraw = []; renderDraw(); render();
+  }
+
+  function render() {
+    const q = qualified();
+    $("sQual").textContent = q.length; $("sQualL").textContent = `reached ${threshold()} booths`;
+    $("sActive").textContent = counts.length;
+    $("sFlag").textContent = counts.filter((r) => r.flagged).length;
+    $("pool").textContent = `Pool: ${pool().length} eligible ${pool().length === 1 ? "attendee" : "attendees"}`;
+    $("drawBtn").disabled = !pool().length;
+
+    const list = $("qualOnly").checked ? q : counts;
+    const body = $("rows"); body.textContent = "";
+    for (const r of list) {
+      const tr = el("tr");
+      const who = el("td"); who.appendChild(el("div", null, r.name)); who.firstChild.style.fontWeight = 600; who.appendChild(el("div", "sub", r.municipality || ""));
+      const reg = el("td", "hide-sm n", r.reg_id);
+      const n = el("td", "n", `${r.visits}`);
+      const tags = el("td"); const tg = el("div", "tags"); tags.appendChild(tg);
+      if (r.visits >= threshold()) tg.appendChild(el("span", "tag " + (r.eligible ? "ok" : "out"), r.eligible ? "Qualified" : "Not eligible"));
+      if (r.flagged) tg.appendChild(el("span", "tag flag", `${r.flagged} flagged`));
+      if (r.staff_added) tg.appendChild(el("span", "tag staff", `${r.staff_added} by hand`));
+      const last = el("td", "hide-sm sub", r.last_stamp ? new Date(r.last_stamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
+      tr.append(who, reg, n, tags, last); body.appendChild(tr);
+    }
+    $("empty").hidden = list.length > 0;
+    $("empty").textContent = counts.length ? `No one has reached ${threshold()} booths yet. Untick “Qualified only” to see everyone.` : "No stamps on this day yet.";
+  }
+
+  $("copyList").addEventListener("click", () => {
+    const list = $("qualOnly").checked ? qualified() : counts;
+    const csv = ["day,reg_id,name,municipality,booths,qualified,eligible,flagged,added_by_hand"]
+      .concat(list.map((r) => [r.event_day, r.reg_id, r.name, r.municipality, r.visits, r.visits >= threshold() ? "yes" : "no",
+        r.eligible ? "yes" : "no", r.flagged, r.staff_added].map(API.csvCell).join(","))).join("\n");
+    copy(csv, `Copied ${list.length} rows. Paste into Excel.`);
+  });
+
+  /* ---------- draw ---------- */
+  function randomInt(n) { const a = new Uint32Array(1); const lim = Math.floor(0x100000000 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; }
+  function renderDraw() {
+    const ol = $("winners"); ol.textContent = "";
+    lastDraw.forEach((r, i) => {
+      const li = el("li"); li.appendChild(el("span", "k", i === 0 ? "Winner" : `Alternate ${i}`));
+      const t = el("div"); t.appendChild(el("div", "nm", r.name)); t.appendChild(el("div", "sub", `${r.municipality || ""} · #${r.reg_id} · ${r.visits} booths`));
+      li.appendChild(t);
+      if (r.flagged) { const f = el("span", "tag flag", "Flagged: check"); f.style.marginLeft = "auto"; li.appendChild(f); }
+      ol.appendChild(li);
+    });
+    $("drawCopyBar").hidden = !lastDraw.length;
+  }
+  $("drawBtn").addEventListener("click", () => {
+    const p = pool().slice(), take = Math.min(p.length, 1 + Number($("alts").value));
+    lastDraw = [];
+    for (let i = 0; i < take; i++) lastDraw.push(p.splice(randomInt(p.length), 1)[0]);
+    renderDraw();
+  });
+  $("drawCopy").addEventListener("click", () => copy(
+    [`Drawing for ${dayLabel($("day").value)}, run ${new Date().toLocaleString()} by ${me.email}, pool ${pool().length}`]
+      .concat(lastDraw.map((r, i) => `${i === 0 ? "Winner" : "Alternate " + i}: ${r.name}, ${r.municipality || ""} (#${r.reg_id})${r.flagged ? " [flagged]" : ""}`)).join("\n"),
+    "Result copied"));
+
+  /* ---------- manual stamp ---------- */
+  function fillPickers() {
+    const dl = $("whoList"); dl.textContent = "";
+    attendees.forEach((a) => { const o = el("option"); o.value = whoText(a); dl.appendChild(o); });
+    const b = $("booth"); b.textContent = "";
+    vendors.filter((v) => v.status === "approved")
+      .sort((x, y) => (parseInt(x.booth, 10) || 9999) - (parseInt(y.booth, 10) || 9999))
+      .forEach((v) => { const o = el("option", null, `${v.booth ? v.booth + " · " : ""}${v.short_name || v.company}`); o.value = v.id; b.appendChild(o); });
+    $("attCount").textContent = attendees.length;
+  }
+  function pickedAttendee() {
+    const t = $("who").value.trim(); if (!t) return null;
+    return attendees.find((a) => whoText(a) === t) || attendees.find((a) => a.reg_id === t.replace(/^#/, ""));
+  }
+  $("manual").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("whoErr").textContent = "";
+    const a = pickedAttendee();
+    if (!a) return ($("whoErr").textContent = "Pick someone from the list, or type their registration number.");
+    if (!$("booth").value) return ($("whoErr").textContent = "No approved booths yet.");
+    try {
+      const r = await API.addStaffStamp(a.id, $("booth").value, $("day").value, me.email);
+      toast(r === "added" ? `Visit added for ${a.name}` : `${a.name} already has that booth on this day`);
+      $("who").value = ""; await loadDay();
+    } catch (err) { $("whoErr").textContent = "Couldn't add: " + err.message; }
+  });
+  $("passLink").addEventListener("click", () => {
+    const a = pickedAttendee();
+    if (!a) return ($("whoErr").textContent = "Pick someone first.");
+    copy(`${passBase}?p=${encodeURIComponent(a.pass_token)}`, `Passport link for ${a.name} copied. It opens their passport on any phone, so share it only with them.`);
+  });
+
+  /* ---------- import attendees ---------- */
+  $("importGo").addEventListener("click", async () => {
+    const msg = $("importMsg"), rows = API.parseCSV($("csv").value);
+    const show = (cls, t) => { msg.className = "banner " + cls; msg.textContent = t; msg.hidden = false; };
+    if (rows.length < 2) return show("bad", "Paste a header row and at least one attendee.");
+    const head = rows[0].map((h) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
+    const find = (...names) => names.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
+    const ix = {
+      reg: find("reg_id", "registration_id", "registration_number", "registration", "reg", "badge_id", "id"),
+      name: find("name", "full_name", "attendee", "attendee_name"),
+      first: find("first_name", "first"), last: find("last_name", "last"),
+      town: find("municipality", "city", "organization", "entity", "company", "agency"),
+      email: find("email", "email_address"), elig: find("eligible"),
+    };
+    if (ix.reg < 0) return show("bad", "The header row needs a registration number column (reg_id).");
+    if (ix.name < 0 && ix.first < 0) return show("bad", "The header row needs a name column, or first_name and last_name.");
+    const have = new Set(attendees.map((a) => a.reg_id)), out = [], seen = new Set(); let skipped = 0;
+    for (const r of rows.slice(1)) {
+      const g = (i) => (i >= 0 ? (r[i] || "").trim() : "");
+      const reg_id = g(ix.reg); if (!reg_id) continue;
+      const name = g(ix.name) || [g(ix.first), g(ix.last)].filter(Boolean).join(" ");
+      if (!name) continue;
+      if (have.has(reg_id) || seen.has(reg_id)) { skipped++; continue; }
+      seen.add(reg_id);
+      out.push({ reg_id, name, municipality: g(ix.town) || null, email: g(ix.email).toLowerCase() || null,
+        eligible: !/^(no|n|false|0)$/i.test(g(ix.elig)) });
+    }
+    if (!out.length) return show("bad", skipped ? "Everyone in this list is already loaded." : "No attendees found.");
+    try {
+      for (let i = 0; i < out.length; i += 500) await API.insertAttendees(out.slice(i, i + 500));
+      attendees = await API.listAttendees(); fillPickers(); $("csv").value = "";
+      show("good", `Imported ${out.length}.` + (skipped ? ` Skipped ${skipped} already loaded.` : ""));
+    } catch (err) { show("bad", "Import failed: " + err.message); }
+  });
+
+  /* ---------- rules ---------- */
+  function fillRules() {
+    $("threshold").value = settings.threshold; $("flagSecs").value = settings.flag_seconds;
+    $("days").value = (settings.stamp_days || []).join(", ");
+  }
+  $("rules").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("rulesErr").textContent = "";
+    const t = Number($("threshold").value), f = Number($("flagSecs").value);
+    const days = $("days").value.split(/[\s,]+/).filter(Boolean);
+    if (!Number.isInteger(t) || t < 1 || t > 50) return ($("rulesErr").textContent = "Booths per day must be a whole number from 1 to 50.");
+    if (!Number.isInteger(f) || f < 0 || f > 600) return ($("rulesErr").textContent = "Flag seconds must be a whole number from 0 to 600.");
+    if (!days.length || days.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)))) return ($("rulesErr").textContent = "Write each date as YYYY-MM-DD.");
+    try {
+      await API.setSettings({ threshold: t, flag_seconds: f, stamp_days: [...new Set(days)].sort() });
+      settings = await API.getSettings(); fillRules(); fillDays(); await loadDay(); toast("Rules saved");
+    } catch (err) { $("rulesErr").textContent = "Couldn't save: " + err.message; }
+  });
+
+  $("day").addEventListener("change", loadDay);
+  $("refresh").addEventListener("click", async () => { await loadDay(); toast("Up to date"); });
+  $("qualOnly").addEventListener("change", render);
+
+  (async () => {
+    me = await API.currentAdmin();
+    if (!me || me.notAdmin) { location.href = "admin.html"; return; }
+    [settings, attendees, vendors] = await Promise.all([API.getSettings(), API.listAttendees(), API.listVendors()]);
+    fillRules(); fillDays(); fillPickers();
+    await loadDay();
+    $("loading").hidden = true; $("app").hidden = false;
+  })();
+}
+</script>
+</body>
+</html>

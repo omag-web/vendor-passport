@@ -147,8 +147,241 @@ grant execute on function public.vendor_get(text) to anon, authenticated;
 grant execute on function public.vendor_submit(text, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.is_admin() to authenticated;
 
--- What the passport will read later: approved vendors only.
-create or replace view public.vendor_cards
+-- (The vendor_cards view is defined at the end of part 2.)
+
+
+-- ===========================================================================
+-- PART 2 · Booth codes, attendees, stamps, daily drawing lists
+-- Added Dec 2026. Safe to re-run, and safe to run on a database that already
+-- has part 1 (existing vendors get a booth code automatically).
+-- ===========================================================================
+
+-- Settings for the drawing. Change them on the Drawing page in admin.
+insert into public.settings (key, value) values
+  ('threshold',    '8'::jsonb),                                   -- booths needed per day
+  ('stamp_days',   '["2027-06-01","2027-06-02","2027-06-03","2027-06-04"]'::jsonb),
+  ('flag_seconds', '20'::jsonb)                                   -- two booths closer together than this = flagged
+on conflict (key) do nothing;
+
+create or replace function public.setting(p_key text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select value from public.settings where key = p_key;
+$$;
+revoke all on function public.setting(text) from public;
+
+-- Conference days run on Oklahoma time.
+create or replace function public.event_today()
+returns date language sql stable as $$
+  select (now() at time zone 'America/Chicago')::date;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Booth code: permanent, printed on the table tent as a QR code and as six
+-- letters for typing in by hand. It is NOT the vendor's private link.
+-- No 0/O, 1/I/L, so it reads cleanly off a sign.
+-- ---------------------------------------------------------------------------
+create or replace function public.new_booth_code()
+returns text language plpgsql volatile set search_path = public as $$
+declare a constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; c text; b bytea;
+begin
+  loop
+    b := gen_random_bytes(6); c := '';
+    for i in 0..5 loop c := c || substr(a, 1 + (get_byte(b, i) % 31), 1); end loop;
+    exit when not exists (select 1 from public.vendors where booth_code = c);
+  end loop;
+  return c;
+end $$;
+
+alter table public.vendors add column if not exists booth_code text;
+update public.vendors set booth_code = public.new_booth_code() where booth_code is null;
+alter table public.vendors alter column booth_code set default public.new_booth_code();
+alter table public.vendors alter column booth_code set not null;
+do $$ begin
+  alter table public.vendors add constraint vendors_booth_code_key unique (booth_code);
+exception when duplicate_table or duplicate_object then null; end $$;
+
+-- ---------------------------------------------------------------------------
+-- Attendees: loaded from the registration export (Drawing page → Import).
+-- pass_token is what an attendee's phone holds once their badge is matched.
+-- ---------------------------------------------------------------------------
+create table if not exists public.attendees (
+  id           uuid primary key default gen_random_uuid(),
+  reg_id       text not null unique,          -- registration number, as on the badge
+  name         text not null,
+  municipality text,
+  email        text,
+  eligible     boolean not null default true, -- false = staff, vendor, etc. (can't win)
+  pass_token   text not null unique default encode(gen_random_bytes(12), 'hex'),
+  created_at   timestamptz not null default now()
+);
+
+-- One row per attendee per booth per day. The unique key is the rule
+-- "repeat scans don't add visits", enforced by the database itself.
+create table if not exists public.stamps (
+  id             bigint generated always as identity primary key,
+  attendee_id    uuid not null references public.attendees(id) on delete cascade,
+  vendor_id      uuid not null references public.vendors(id)   on delete cascade,
+  event_day      date not null,
+  stamped_at     timestamptz not null default now(),
+  source         text not null default 'scan' check (source in ('scan', 'staff')),
+  added_by       text,                          -- staff email for manual stamps
+  shared_contact boolean not null default false,
+  flagged        boolean not null default false,
+  unique (attendee_id, vendor_id, event_day)
+);
+create index if not exists stamps_day_idx    on public.stamps (event_day, attendee_id);
+create index if not exists stamps_vendor_idx on public.stamps (vendor_id, event_day);
+
+alter table public.attendees enable row level security;
+alter table public.stamps    enable row level security;
+
+drop policy if exists "admins manage attendees" on public.attendees;
+create policy "admins manage attendees" on public.attendees
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "admins manage stamps" on public.stamps;
+create policy "admins manage stamps" on public.stamps
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Daily totals for the drawing (admins only: the view runs with the caller's rights).
+create or replace view public.daily_counts
 with (security_invoker = true) as
-  select id, booth, short_name, blurb, website, category, logo_data
+  select s.event_day, a.id as attendee_id, a.reg_id, a.name, a.municipality, a.eligible,
+         count(*)::int                           as visits,
+         count(*) filter (where s.flagged)::int  as flagged,
+         count(*) filter (where s.source = 'staff')::int as staff_added,
+         max(s.stamped_at)                       as last_stamp
+  from public.stamps s join public.attendees a on a.id = s.attendee_id
+  group by s.event_day, a.id;
+
+-- ---------------------------------------------------------------------------
+-- Public functions (anon key). Each needs a secret: a pass token or a booth code.
+-- ---------------------------------------------------------------------------
+create or replace function public.card_json(v public.vendors)
+returns json language sql stable as $$
+  select json_build_object('code', v.booth_code, 'booth', v.booth, 'short_name', v.short_name,
+    'blurb', v.blurb, 'website', v.website, 'category', v.category, 'logo_data', v.logo_data);
+$$;
+
+-- What a booth QR shows before or outside the conference: the card only.
+create or replace function public.booth_card(p_code text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v public.vendors;
+begin
+  select * into v from public.vendors where booth_code = upper(btrim(p_code)) and status = 'approved';
+  if not found then return null; end if;
+  return public.card_json(v);
+end $$;
+
+-- The attendee's passport for today.
+create or replace function public.passport_get(p_pass text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare a public.attendees; d date := public.event_today();
+begin
+  select * into a from public.attendees where pass_token = p_pass;
+  if not found then return null; end if;
+  return json_build_object(
+    'name', a.name, 'municipality', a.municipality, 'day', d,
+    'open', public.setting('stamp_days') ? d::text,
+    'threshold', (public.setting('threshold'))::text::int,
+    'stamps', coalesce((
+      select json_agg(json_build_object('code', v.booth_code, 'short_name', v.short_name, 'booth', v.booth,
+               'logo_data', v.logo_data, 'at', s.stamped_at, 'shared', s.shared_contact) order by s.stamped_at)
+      from public.stamps s join public.vendors v on v.id = s.vendor_id
+      where s.attendee_id = a.id and s.event_day = d), '[]'::json));
+end $$;
+
+-- Scan a booth. Returns status: stamped | repeat | closed (not a stamp day: card only).
+create or replace function public.passport_stamp(p_pass text, p_code text)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare a public.attendees; v public.vendors; d date := public.event_today();
+        n int; is_flagged boolean; result text;
+begin
+  select * into a from public.attendees where pass_token = p_pass;
+  if not found then raise exception 'This passport isn''t recognized. Scan your badge again.'; end if;
+  select * into v from public.vendors where booth_code = upper(btrim(p_code)) and status = 'approved';
+  if not found then raise exception 'That booth code isn''t active.'; end if;
+
+  if not (public.setting('stamp_days') ? d::text) then
+    result := 'closed';
+  else
+    -- two different booths within a few seconds: allowed, but marked for staff to look at
+    select exists (select 1 from public.stamps
+      where attendee_id = a.id and event_day = d and vendor_id <> v.id
+        and stamped_at > now() - make_interval(secs => (public.setting('flag_seconds'))::text::int))
+      into is_flagged;
+    insert into public.stamps (attendee_id, vendor_id, event_day, flagged)
+      values (a.id, v.id, d, is_flagged)
+      on conflict (attendee_id, vendor_id, event_day) do nothing;
+    get diagnostics n = row_count;
+    result := case when n = 1 then 'stamped' else 'repeat' end;
+  end if;
+
+  return json_build_object('status', result, 'card', public.card_json(v),
+    'count', (select count(*) from public.stamps where attendee_id = a.id and event_day = d),
+    'threshold', (public.setting('threshold'))::text::int);
+end $$;
+
+-- Undo a stamp made in the last minute (the 5-second undo on the phone).
+create or replace function public.passport_undo(p_pass text, p_code text)
+returns boolean language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+  delete from public.stamps s using public.attendees a, public.vendors v
+  where a.pass_token = p_pass and v.booth_code = upper(btrim(p_code))
+    and s.attendee_id = a.id and s.vendor_id = v.id and s.event_day = public.event_today()
+    and s.source = 'scan' and s.stamped_at > now() - interval '1 minute';
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+-- "Share my contact" switch on the vendor sheet (today's stamp at that booth).
+create or replace function public.passport_share(p_pass text, p_code text, p_share boolean)
+returns boolean language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+  update public.stamps s set shared_contact = p_share
+  from public.attendees a, public.vendors v
+  where a.pass_token = p_pass and v.booth_code = upper(btrim(p_code))
+    and s.attendee_id = a.id and s.vendor_id = v.id and s.event_day = public.event_today();
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+-- The vendor's live numbers and opted-in leads, on their private link.
+create or replace function public.vendor_stats(p_token text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v public.vendors; d date := public.event_today();
+begin
+  select * into v from public.vendors where token = p_token;
+  if not found then return null; end if;
+  return json_build_object(
+    'code', v.booth_code, 'today', d,
+    'visits_today', (select count(*) from public.stamps where vendor_id = v.id and event_day = d),
+    'visits_total', (select count(*) from public.stamps where vendor_id = v.id),
+    'by_day', coalesce((select json_agg(json_build_object('day', event_day, 'visits', c) order by event_day)
+       from (select event_day, count(*) c from public.stamps where vendor_id = v.id group by event_day) x), '[]'::json),
+    'leads', coalesce((select json_agg(json_build_object('name', a.name, 'municipality', a.municipality,
+               'email', a.email, 'at', s.stamped_at) order by s.stamped_at desc)
+       from public.stamps s join public.attendees a on a.id = s.attendee_id
+       where s.vendor_id = v.id and s.shared_contact), '[]'::json));
+end $$;
+
+revoke all on function public.booth_card(text)              from public;
+revoke all on function public.passport_get(text)            from public;
+revoke all on function public.passport_stamp(text, text)    from public;
+revoke all on function public.passport_undo(text, text)     from public;
+revoke all on function public.passport_share(text, text, boolean) from public;
+revoke all on function public.vendor_stats(text)            from public;
+grant execute on function public.booth_card(text)              to anon, authenticated;
+grant execute on function public.passport_get(text)            to anon, authenticated;
+grant execute on function public.passport_stamp(text, text)    to anon, authenticated;
+grant execute on function public.passport_undo(text, text)     to anon, authenticated;
+grant execute on function public.passport_share(text, text, boolean) to anon, authenticated;
+grant execute on function public.vendor_stats(text)            to anon, authenticated;
+
+-- The card view now includes the booth code (used by the passport list).
+drop view if exists public.vendor_cards;
+create view public.vendor_cards
+with (security_invoker = true) as
+  select id, booth, booth_code, short_name, blurb, website, category, logo_data
   from public.vendors where status = 'approved';

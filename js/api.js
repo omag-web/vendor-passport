@@ -56,10 +56,61 @@
       return rows.length ? rows[0].value === true : false;
     },
     setLocked: async (on) => must(await client().from("settings").upsert({ key: "intake_locked", value: on })),
+
+    // passport (anon, needs a pass token or booth code)
+    boothCard: async (code) => must(await client().rpc("booth_card", { p_code: code })),
+    passportGet: async (pass) => must(await client().rpc("passport_get", { p_pass: pass })),
+    passportStamp: async (pass, code) => must(await client().rpc("passport_stamp", { p_pass: pass, p_code: code })),
+    passportUndo: async (pass, code) => must(await client().rpc("passport_undo", { p_pass: pass, p_code: code })),
+    passportShare: async (pass, code, on) => must(await client().rpc("passport_share", { p_pass: pass, p_code: code, p_share: on })),
+    vendorStats: async (token) => must(await client().rpc("vendor_stats", { p_token: token })),
+
+    // drawing (admins)
+    getSettings: async () => {
+      const rows = must(await client().from("settings").select("key,value"));
+      return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    },
+    setSettings: async (obj) => must(await client().from("settings").upsert(Object.entries(obj).map(([key, value]) => ({ key, value })))),
+    listAttendees: async () => {
+      const out = []; // page through: the API returns at most 1000 rows per request
+      for (let from = 0; ; from += 1000) {
+        const page = must(await client().from("attendees").select("*").order("name").range(from, from + 999));
+        out.push(...page); if (page.length < 1000) return out;
+      }
+    },
+    insertAttendees: async (rows) =>
+      must(await client().from("attendees").upsert(rows, { onConflict: "reg_id", ignoreDuplicates: true }).select()),
+    dailyCounts: async (day) => {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        const page = must(await client().from("daily_counts").select("*").eq("event_day", day).order("visits", { ascending: false }).range(from, from + 999));
+        out.push(...page); if (page.length < 1000) return out;
+      }
+    },
+    addStaffStamp: async (attendeeId, vendorId, day, email) => {
+      const rows = must(await client().from("stamps").upsert(
+        { attendee_id: attendeeId, vendor_id: vendorId, event_day: day, source: "staff", added_by: email },
+        { onConflict: "attendee_id,vendor_id,event_day", ignoreDuplicates: true }).select());
+      return rows.length ? "added" : "already";
+    },
   };
 
   /* ------------------------------- DEMO -------------------------------- */
   const KEY = "omag50-vendor-intake-demo";
+  const CODES = ["KNSRGF", "ER3FT8", "QUH8KJ"];
+  const localDay = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const newCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
+  const seedPassport = (db) => {
+    db.settings = db.settings || { threshold: 8, flag_seconds: 20,
+      stamp_days: [localDay(), "2027-06-01", "2027-06-02", "2027-06-03", "2027-06-04"] };
+    db.attendees = db.attendees || [
+      ["1001", "Jordan Smith", "Edmond", "jordan@example.com"], ["1002", "Alex Rivera", "Enid", "alex@example.com"],
+      ["1003", "Casey Lee", "Norman", null], ["1004", "Morgan Hill", "Tulsa", "morgan@example.com"],
+    ].map(([reg_id, name, municipality, email], i) => ({ id: "att-" + i, reg_id, name, municipality, email, eligible: true, pass_token: "pass" + reg_id }));
+    db.stamps = db.stamps || [];
+    db.vendors.forEach((v, i) => { if (!v.booth_code) v.booth_code = CODES[i] || newCode(); });
+    return db;
+  };
   const seed = () => ({
     locked: false,
     vendors: [
@@ -73,7 +124,7 @@
       updated_at: new Date().toISOString(),
     })),
   });
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { return seed(); } };
+  const load = () => { let db; try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { db = seed(); } return seedPassport(db); };
   const store = (db) => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* demo only */ } };
   const pub = (v, locked) => ({
     company: v.company, booth: v.booth, short_name: v.short_name, blurb: v.blurb, website: v.website,
@@ -112,15 +163,114 @@
         id: "demo-" + Math.random().toString(36).slice(2), token: Math.random().toString(36).slice(2, 14),
         short_name: null, blurb: null, website: null, category: null, lead_email: null, logo_data: null,
         status: "not_started", submitted_at: null, approved_at: null, approved_by: null,
-        updated_at: new Date().toISOString(), ...r,
+        updated_at: new Date().toISOString(), booth_code: newCode(), ...r,
       }));
       db.vendors.push(...made); store(db); return wait(made);
     },
     deleteVendor: async (id) => { const db = load(); db.vendors = db.vendors.filter((x) => x.id !== id); store(db); return wait(); },
     getLocked: async () => load().locked,
     setLocked: async (on) => { const db = load(); db.locked = on; store(db); },
+
+    boothCard: async (code) => { const v = load().vendors.find((x) => x.booth_code === String(code).trim().toUpperCase() && x.status === "approved"); return wait(v ? card(v) : null); },
+    passportGet: async (pass) => {
+      const db = load(), a = db.attendees.find((x) => x.pass_token === pass); if (!a) return wait(null);
+      const d = localDay();
+      return wait({ name: a.name, municipality: a.municipality, day: d, open: db.settings.stamp_days.includes(d), threshold: db.settings.threshold,
+        stamps: db.stamps.filter((s) => s.attendee_id === a.id && s.event_day === d).map((s) => {
+          const v = db.vendors.find((x) => x.id === s.vendor_id) || {};
+          return { code: v.booth_code, short_name: v.short_name, booth: v.booth, logo_data: v.logo_data, at: s.stamped_at, shared: s.shared_contact };
+        }) });
+    },
+    passportStamp: async (pass, code) => {
+      const db = load(), d = localDay(), a = db.attendees.find((x) => x.pass_token === pass);
+      if (!a) throw new Error("This passport isn't recognized. Scan your badge again.");
+      const v = db.vendors.find((x) => x.booth_code === String(code).trim().toUpperCase() && x.status === "approved");
+      if (!v) throw new Error("That booth code isn't active.");
+      let status = "closed";
+      if (db.settings.stamp_days.includes(d)) {
+        const mine = db.stamps.filter((s) => s.attendee_id === a.id && s.event_day === d);
+        if (mine.some((s) => s.vendor_id === v.id)) status = "repeat";
+        else {
+          const flagged = mine.some((s) => Date.now() - Date.parse(s.stamped_at) < db.settings.flag_seconds * 1000);
+          db.stamps.push({ attendee_id: a.id, vendor_id: v.id, event_day: d, stamped_at: new Date().toISOString(), source: "scan", shared_contact: false, flagged });
+          status = "stamped"; store(db);
+        }
+      }
+      return wait({ status, card: card(v), threshold: db.settings.threshold,
+        count: db.stamps.filter((s) => s.attendee_id === a.id && s.event_day === d).length });
+    },
+    passportUndo: async (pass, code) => {
+      const db = load(), d = localDay(), a = db.attendees.find((x) => x.pass_token === pass), v = db.vendors.find((x) => x.booth_code === code);
+      if (!a || !v) return false;
+      const before = db.stamps.length;
+      db.stamps = db.stamps.filter((s) => !(s.attendee_id === a.id && s.vendor_id === v.id && s.event_day === d && s.source === "scan" && Date.now() - Date.parse(s.stamped_at) < 60000));
+      store(db); return before !== db.stamps.length;
+    },
+    passportShare: async (pass, code, on) => {
+      const db = load(), d = localDay(), a = db.attendees.find((x) => x.pass_token === pass), v = db.vendors.find((x) => x.booth_code === code);
+      const s = a && v && db.stamps.find((x) => x.attendee_id === a.id && x.vendor_id === v.id && x.event_day === d);
+      if (s) { s.shared_contact = on; store(db); } return Boolean(s);
+    },
+    vendorStats: async (token) => {
+      const db = load(), v = db.vendors.find((x) => x.token === token); if (!v) return wait(null);
+      const d = localDay(), mine = db.stamps.filter((s) => s.vendor_id === v.id), days = {};
+      mine.forEach((s) => (days[s.event_day] = (days[s.event_day] || 0) + 1));
+      return wait({ code: v.booth_code, today: d, visits_today: mine.filter((s) => s.event_day === d).length, visits_total: mine.length,
+        by_day: Object.keys(days).sort().map((day) => ({ day, visits: days[day] })),
+        leads: mine.filter((s) => s.shared_contact).map((s) => { const a = db.attendees.find((x) => x.id === s.attendee_id) || {};
+          return { name: a.name, municipality: a.municipality, email: a.email, at: s.stamped_at }; }).reverse() });
+    },
+
+    getSettings: async () => wait({ ...load().settings }),
+    setSettings: async (obj) => { const db = load(); Object.assign(db.settings, obj); store(db); return wait(); },
+    listAttendees: async () => wait(load().attendees.slice().sort((a, b) => a.name.localeCompare(b.name))),
+    insertAttendees: async (rows) => {
+      const db = load(), have = new Set(db.attendees.map((a) => a.reg_id));
+      const made = rows.filter((r) => !have.has(r.reg_id)).map((r) => ({ id: "att-" + Math.random().toString(36).slice(2),
+        pass_token: Math.random().toString(36).slice(2, 14), eligible: true, ...r }));
+      db.attendees.push(...made); store(db); return wait(made);
+    },
+    dailyCounts: async (day) => {
+      const db = load(), by = {};
+      db.stamps.filter((s) => s.event_day === day).forEach((s) => {
+        const a = db.attendees.find((x) => x.id === s.attendee_id); if (!a) return;
+        const r = by[a.id] = by[a.id] || { event_day: day, attendee_id: a.id, reg_id: a.reg_id, name: a.name, municipality: a.municipality,
+          eligible: a.eligible, visits: 0, flagged: 0, staff_added: 0, last_stamp: null };
+        r.visits++; if (s.flagged) r.flagged++; if (s.source === "staff") r.staff_added++;
+        if (!r.last_stamp || s.stamped_at > r.last_stamp) r.last_stamp = s.stamped_at;
+      });
+      return wait(Object.values(by).sort((a, b) => b.visits - a.visits));
+    },
+    addStaffStamp: async (attendeeId, vendorId, day, email) => {
+      const db = load();
+      if (db.stamps.some((s) => s.attendee_id === attendeeId && s.vendor_id === vendorId && s.event_day === day)) return "already";
+      db.stamps.push({ attendee_id: attendeeId, vendor_id: vendorId, event_day: day, stamped_at: new Date().toISOString(),
+        source: "staff", added_by: email, shared_contact: false, flagged: false });
+      store(db); return wait("added");
+    },
   };
+  function card(v) {
+    return { code: v.booth_code, booth: v.booth, short_name: v.short_name, blurb: v.blurb, website: v.website, category: v.category, logo_data: v.logo_data };
+  }
   if (!LIVE) demo.signIn = async () => { sessionStorage.setItem(KEY + "-admin", "1"); return wait({}); };
 
-  window.PassportAPI = { LIVE, CATEGORIES, LIMITS, validate, ...(LIVE ? live : demo) };
+  // CSV / pasted-from-Excel parsing shared by the admin pages
+  function parseCSV(text) {
+    const delim = text.includes("\t") ? "\t" : ",";
+    const rows = []; let row = [], cell = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim()));
+  }
+  // A leading = + - @ would run as a formula in Excel, so it gets an apostrophe.
+  const csvCell = (s) => { s = s == null ? "" : String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+
+  window.PassportAPI = { LIVE, CATEGORIES, LIMITS, validate, parseCSV, csvCell, ...(LIVE ? live : demo) };
 })();
