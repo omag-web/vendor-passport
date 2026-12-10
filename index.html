@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>OMAG 50 · Risk, Resilience & The Road Ahead</title>
-<meta name="description" content="Schedule, exhibitors and the vendor passport for OMAG 50, June 2–4, 2027, at OKANA Resort, Oklahoma City.">
+<title>The Road Ahead · OMAG 50</title>
+<meta name="description" content="The Road Ahead: the OMAG 50 conference app. Schedule, map, exhibitors and the vendor passport, June 2–4, 2027, at OKANA Resort, Oklahoma City.">
 <meta name="theme-color" content="#f6f5f1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="OMAG 50">
+<meta name="apple-mobile-web-app-title" content="Road Ahead">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +22,7 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
   .top img { width: 76px; height: auto; }
   .top .when { text-align: right; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
-  .top .when b { display: block; color: var(--ink); font-weight: 500; font-size: 13px; }
+  .top .when b { display: block; color: var(--ink); font: 400 26px/1.05 var(--serif); margin-bottom: 3px; }
   .pane[hidden] { display: none; }
   .pane h1 { font-size: 40px; margin: 6px 0 14px; }
 
@@ -176,12 +176,12 @@
 <div class="app">
   <header class="top">
     <img src="assets/omag50-logo-light.webp" alt="OMAG 50: Risk, Resilience & The Road Ahead" width="76" height="59">
-    <div class="when"><b>June 2–4, 2027</b>OKANA Resort, Oklahoma City</div>
+    <div class="when"><b>The Road Ahead</b>OMAG 50 · June 2–4, 2027<br>OKANA Resort, Oklahoma City</div>
   </header>
 
   <div class="install" id="install" hidden>
     <img src="assets/icons/icon-192.png" alt="">
-    <span id="installText">Add OMAG 50 to your home screen for one-tap access during the conference.</span>
+    <span id="installText">Add The Road Ahead to your home screen for one-tap access during the conference.</span>
     <button class="btn small" id="installBtn" hidden>Install</button>
     <button class="btn small" id="installHow" hidden>Show me</button>
     <button class="x" id="installX" aria-label="Dismiss">×</button>
@@ -234,7 +234,7 @@
     </ol>
     <p class="note">Winners must be present at the closing to win. One prize per person per day. OMAG staff and vendors can't win.</p>
     <div class="getapp" id="appBox" hidden>
-      <h2>Put OMAG 50 on your home screen</h2>
+      <h2>Put The Road Ahead on your home screen</h2>
       <p>One tap to the schedule, map and exhibitors, full screen, even with weak signal.</p>
       <button type="button" class="btn" id="appBtn">Add to home screen</button>
     </div>
@@ -669,21 +669,21 @@
   function howToInstall() {
     const body = $("sheetBody"); body.textContent = "";
     body.appendChild(el("div", "eye", "Add to home screen"));
-    body.appendChild(el("h2", null, "Put OMAG 50 on your home screen")).id = "sheetTitle";
+    body.appendChild(el("h2", null, "Put The Road Ahead on your home screen")).id = "sheetTitle";
     const ol = el("ol", "iossteps");
     const step = (text, svg) => { const li = el("li"); li.appendChild(el("span", null, text)); if (svg) li.insertAdjacentHTML("beforeend", svg); ol.appendChild(li); };
     if (isIOS) {
       step("Tap the Share button (in Safari it's at the bottom of the screen, or next to the address)", shareSvg);
       step("Scroll down and tap Add to Home Screen", addSvg);
-      step("Tap Add. OMAG 50 appears with your apps");
+      step("Tap Add. Road Ahead appears with your apps");
     } else {
       step("Open your browser's menu (the ⋮ button by the address)");
       step("Tap Add to Home screen or Install app", addSvg);
-      step("Tap Install or Add. OMAG 50 appears with your apps");
+      step("Tap Install or Add. Road Ahead appears with your apps");
     }
     body.appendChild(ol);
     body.appendChild(el("p", "desc", isIOS
-      ? "Then open OMAG 50 from your home screen, go to Passport and tap Scan my badge once. Use Scan a booth in the app from then on: your phone's camera app opens booth signs in Safari instead. Nothing to download from an app store."
+      ? "Then open Road Ahead from your home screen, go to Passport and tap Scan my badge once. Use Scan a booth in the app from then on: your phone's camera app opens booth signs in Safari instead. Nothing to download from an app store."
       : "Your passport and starred sessions come with you. Nothing to download from an app store."));
     const btns = el("div", "btns"); const close = el("button", "btn gold", "Done"); close.type = "button"; close.addEventListener("click", closeSheet); btns.appendChild(close);
     body.appendChild(btns); openSheet();
@@ -721,7 +721,7 @@
   const showHint = () => { if (!standalone && !store.get(INSTALL, false)) $("install").hidden = false; };
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("installBtn").hidden = false; $("installHow").hidden = true; showHint(); });
   addEventListener("appinstalled", () => { $("install").hidden = true; $("appBox").hidden = true; });
-  if (isIOS) { $("installText").textContent = "Add OMAG 50 to your home screen for one-tap access."; $("installHow").hidden = false; showHint(); }
+  if (isIOS) { $("installText").textContent = "Add The Road Ahead to your home screen for one-tap access."; $("installHow").hidden = false; showHint(); }
   $("installBtn").addEventListener("click", install);
   $("installHow").addEventListener("click", howToInstall);
   $("appBtn").addEventListener("click", install);
