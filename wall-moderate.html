@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wall · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1280px; }
+  .grow { flex: 1 1 auto; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .bar a.btn { text-decoration: none; color: var(--ink); }
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 1000px) { .main { grid-template-columns: minmax(0, 1fr); } }
+  .panel h2 { margin: 0 0 4px; }
+  .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 16px; }
+  .head { display: flex; align-items: flex-start; gap: 12px; }
+  .list { display: flex; flex-direction: column; gap: 12px; }
+  .post { border-radius: 18px; padding: 16px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+  .post.flagged { background: #fbf6ec; box-shadow: inset 4px 0 0 var(--gold), inset 0 0 0 1px var(--line); }
+  .post img { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 12px; background: var(--white); margin-bottom: 12px; }
+  .post .msg { margin: 0 0 6px; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .post .meta { margin: 0; font-size: 13px; color: var(--ink-2); }
+  .post .flags { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: #8a5a12; }
+  .post .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .tile { border-radius: 16px; padding: 12px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .tile img { width: 100%; height: 110px; object-fit: cover; border-radius: 10px; background: var(--white); }
+  .tile .msg { margin: 0; font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .tile .meta { margin: 0; font-size: 12px; color: var(--ink-2); }
+  .tile .acts { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+  .blank { padding: 28px 16px; text-align: center; color: var(--ink-3); font-size: 14px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); border: 1px dashed var(--line); }
+  .btn.bad { color: var(--bad); }
+  .btn.bad-solid { background: var(--bad); color: #fff; box-shadow: none; }
+  .linkbtn { background: none; border: 0; padding: 6px; font: inherit; font-size: 13px; color: var(--ink-3); text-decoration: underline; cursor: pointer; }
+  .linkbtn:disabled { opacity: .45; cursor: default; }
+  .danger-zone { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-3); }
+  dialog { border: 0; padding: 0; border-radius: 24px; max-width: min(460px, calc(100vw - 32px)); box-shadow: 0 24px 60px -20px rgba(19,20,22,.45); }
+  dialog::backdrop { background: rgba(19,20,22,.45); }
+  dialog .in { padding: 24px; }
+  dialog h3 { font: 400 28px/1.1 var(--serif); margin: 0 0 8px; }
+  dialog p { margin: 0 0 16px; color: var(--ink-2); font-size: 15px; }
+  dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  dialog input { width: 100%; margin-bottom: 12px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
+    <div><div class="kicker">OMAG 50 Wall · Admin</div><h1>Wall</h1></div>
+    <span class="grow"></span>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html">Help desk</a><a href="ballot.html">Ballot</a><a href="wall-moderate.html" aria-current="page">Wall</a></nav>
+  </header>
+
+  <p class="muted" id="loading">Loading…</p>
+  <div id="app" hidden>
+    <div class="bar">
+      <button type="button" class="btn gold" id="approveAll" hidden>Approve all unflagged</button>
+      <span class="grow"></span>
+      <a class="btn small" href="wall/wall.html" target="_blank" rel="noopener">Open TV page ↗</a>
+      <a class="btn small" href="wall/" target="_blank" rel="noopener">Open posting page ↗</a>
+    </div>
+
+    <section class="main">
+      <div class="panel">
+        <h2 id="pendingHead">Waiting for review</h2>
+        <p class="sub">Oldest first. Posts with a photo, a link or a flagged word are highlighted and skipped by "Approve all unflagged."</p>
+        <div class="list" id="pending"></div>
+      </div>
+      <div class="panel">
+        <h2 id="wallHead">On the wall now</h2>
+        <p class="sub">Newest first. A newly approved post goes straight into the TV's spotlight; removing one takes it off the TV within a few seconds.</p>
+        <div class="tiles" id="onWall"></div>
+      </div>
+    </section>
+
+    <div class="danger-zone">
+      <span>After the conference:</span>
+      <button type="button" class="linkbtn" id="deleteAll">Delete all posts</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="modal"><div class="in">
+  <h3 id="mTitle"></h3>
+  <p id="mBody"></p>
+  <label id="mField" hidden><span class="sub" id="mLabel" style="display:block;margin:0 0 6px"></span><input type="text" id="mInput" autocomplete="off"></label>
+  <div class="row"><button type="button" class="btn small" id="mNo">Cancel</button><button type="button" class="btn small gold" id="mOk">OK</button></div>
+</div></dialog>
+<div class="toast banner" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="wall/wall-api.js"></script>
+<script type="module">
+  import { EVENT } from "./wall/config.js";
+
+  const api = window.WallAPI;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  let me = null, pending = [], timer = null, lastP = "", lastW = "";
+
+  /* ---------- flagging ---------- */
+  const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const matchers = EVENT.flagWords.map((w) => ({ word: w,
+    re: new RegExp(`(^|[^a-z0-9])${escapeRe(w.toLowerCase().trim()).replace(/\s+/g, "\\s+")}(?=$|[^a-z0-9])`, "i") }));
+  function flagsFor(p) {
+    const text = `${p.message || ""} ${p.name || ""} ${p.org || ""}`;
+    const out = [];
+    if (/https?:|www\.|\.(com|net|org|io|ly|co|gg|me)\b/i.test(text)) out.push("Contains a link");
+    const hit = matchers.filter((m) => m.re.test(text)).map((m) => m.word);
+    if (hit.length) out.push(`Flagged: ${hit.join(", ")}`);
+    if (p.has_image) out.push("Has a photo, check it before approving");
+    return out;
+  }
+
+  /* ---------- helpers ---------- */
+  function ago(ts) {
+    const t = ts ? new Date(ts) : null;
+    if (!t || isNaN(t)) return "just now";
+    const s = Math.round((Date.now() - t) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    return t.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+  }
+  function photo(p) {
+    const img = el("img"); img.alt = "Attached photo";
+    api.image(p.id).then((src) => { if (src) img.src = src; }).catch((e) => console.error(e));
+    return img;
+  }
+  function who(p, ts) {
+    const m = el("p", "meta"); m.append(el("strong", null, p.name || "No name"), document.createTextNode(`${p.org ? ", " + p.org : ""} · ${ago(ts)}`));
+    return m;
+  }
+  function btn(label, cls, onClick) { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", onClick); return b; }
+  let toastT;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3500); }
+
+  function ask({ title, body, ok = "OK", danger = false, typed = "" }) {
+    return new Promise((resolve) => {
+      const m = $("modal"), okB = $("mOk"), no = $("mNo"), input = $("mInput");
+      $("mTitle").textContent = title; $("mBody").textContent = body || "";
+      okB.textContent = ok; okB.className = "btn small " + (danger ? "bad-solid" : "gold");
+      $("mField").hidden = !typed; input.value = ""; okB.disabled = !!typed;
+      $("mLabel").textContent = typed ? `Type ${typed} to confirm` : "";
+      const onInput = () => { okB.disabled = input.value.trim() !== typed; };
+      const done = (v) => { input.removeEventListener("input", onInput); okB.onclick = no.onclick = m.oncancel = null; m.close(); resolve(v); };
+      input.addEventListener("input", onInput);
+      okB.onclick = () => done(true); no.onclick = () => done(false); m.oncancel = (e) => { e.preventDefault(); done(false); };
+      m.showModal(); (typed ? input : no).focus();
+    });
+  }
+
+  async function act(btns, fn, msg) {
+    btns.forEach((b) => (b.disabled = true));
+    try { await fn(); if (msg) toast(msg); await refresh(true); }
+    catch (err) { console.error(err); btns.forEach((b) => (b.disabled = false)); toast("That didn't save. Check your connection and try again."); }
+  }
+  async function del(p, btns) {
+    if (!(await ask({ title: "Delete this post?", body: "It's removed from the queue and the wall for good. This can't be undone.", ok: "Delete post", danger: true }))) return;
+    act(btns, () => api.remove([p.id]), "Post deleted");
+  }
+
+  /* ---------- rendering ---------- */
+  function renderPending() {
+    const list = $("pending"); list.textContent = "";
+    $("pendingHead").textContent = `Waiting for review (${pending.length})`;
+    document.title = pending.length ? `(${pending.length}) Wall · OMAG 50` : "Wall · OMAG 50";
+    const clean = pending.filter((p) => !flagsFor(p).length).length;
+    $("approveAll").hidden = !clean;
+    $("approveAll").textContent = `Approve all unflagged (${clean})`;
+    if (!pending.length) { list.appendChild(el("div", "blank", "Nothing waiting. New posts show up here on their own.")); return; }
+    pending.forEach((p) => {
+      const flags = flagsFor(p);
+      const card = el("article", "post" + (flags.length ? " flagged" : ""));
+      if (p.has_image) card.appendChild(photo(p));
+      if (p.message) card.appendChild(el("p", "msg", p.message));
+      card.appendChild(who(p, p.created_at));
+      if (flags.length) card.appendChild(el("p", "flags", flags.join(". ")));
+      const acts = el("div", "acts");
+      const yes = btn("Approve", "btn small gold", () => act([yes, no, d], () => api.setStatus([p.id], "approved", me.email), "On the wall"));
+      const no = btn("Reject", "btn small bad", () => act([yes, no, d], () => api.setStatus([p.id], "rejected"), "Rejected"));
+      const d = btn("Delete", "linkbtn", () => del(p, [yes, no, d]));
+      d.style.marginLeft = "auto";
+      acts.append(yes, no, d); card.appendChild(acts); list.appendChild(card);
+    });
+  }
+  function renderWall(posts) {
+    const list = $("onWall"); list.textContent = "";
+    $("wallHead").textContent = `On the wall now (${posts.length})`;
+    list.style.display = posts.length ? "" : "block";
+    if (!posts.length) { list.appendChild(el("div", "blank", "The wall is empty. Approved posts show here.")); return; }
+    posts.forEach((p) => {
+      const t = el("article", "tile");
+      if (p.has_image) t.appendChild(photo(p));
+      if (p.message) { const m = el("p", "msg", p.message); m.title = p.message; t.appendChild(m); }
+      t.appendChild(who(p, p.approved_at));
+      const acts = el("div", "acts");
+      const rm = btn("Remove", "btn small bad", async () => {
+        if (!(await ask({ title: "Take it off the wall?", body: "It comes off the TV within a few seconds. The post is kept, marked as removed.", ok: "Remove", danger: true }))) return;
+        act([rm, d], () => api.setStatus([p.id], "removed"), "Removed from the wall");
+      });
+      const d = btn("Delete", "linkbtn", () => del(p, [rm, d]));
+      d.style.marginLeft = "auto";
+      acts.append(rm, d); t.appendChild(acts); list.appendChild(t);
+    });
+  }
+
+  async function refresh(force) {
+    try {
+      const [p, w] = await Promise.all([api.list("pending", 300), api.list("approved", Math.max(50, EVENT.wallPool || 60))]);
+      const pk = JSON.stringify(p), wk = JSON.stringify(w);
+      if (force || pk !== lastP) { lastP = pk; pending = p; renderPending(); }
+      if (force || wk !== lastW) { lastW = wk; renderWall(w); }
+    } catch (err) { console.error(err); }
+  }
+  function loop() { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await refresh(); loop(); }, 4000); }
+
+  $("approveAll").addEventListener("click", async () => {
+    const clean = pending.filter((p) => !flagsFor(p).length);
+    if (!clean.length) return;
+    const n = clean.length;
+    if (!(await ask({ title: `Approve ${n} post${n === 1 ? "" : "s"}?`,
+      body: `${n === 1 ? "It goes" : "They go"} on the wall right away. Posts with a photo, a link or a flagged word stay here for you to check.`, ok: `Approve ${n}` }))) return;
+    act([$("approveAll")], async () => {
+      for (let i = 0; i < clean.length; i += 100) await api.setStatus(clean.slice(i, i + 100).map((p) => p.id), "approved", me.email);
+    }, `${n} approved`);
+  });
+
+  $("deleteAll").addEventListener("click", async () => {
+    if (!(await ask({ title: "Delete all posts?", body: "Everything goes: posts waiting for review, rejected and removed posts, and everything on the wall. It can't be undone.",
+      ok: "Delete everything", danger: true, typed: "DELETE" }))) return;
+    act([$("deleteAll")], async () => { const n = await api.removeAll(); toast(`${n} post${n === 1 ? "" : "s"} deleted. The wall is empty.`); });
+  });
+
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && me) refresh(); });
+  setInterval(() => { if (me && pending.length) renderPending(); }, 60000); // keep "min ago" fresh
+
+  /* ---------- start ---------- */
+  (async () => {
+    me = await api.currentAdmin();
+    if (!me || me.notAdmin) { location.href = "admin.html"; return; }
+    await refresh(true);
+    $("loading").hidden = true; $("app").hidden = false;
+    loop();
+  })();
+</script>
+</body>
+</html>

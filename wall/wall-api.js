@@ -1,4 +1,4 @@
-// Data layer for the OMAG 50 Wall (wall/index.html, wall/moderate.html, wall/wall.html).
+// Data layer for the OMAG 50 Wall (wall/index.html, wall/wall.html and the staff Wall tab, wall-moderate.html).
 // Uses the same Supabase project and staff sign-in as the rest of the site
 // (../config.js). With config.js empty it runs in DEMO mode on localStorage.
 (function () {

@@ -63,7 +63,7 @@
     <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
     <div><div class="kicker">Innovation Challenge · Admin</div><h1>Ballot</h1></div>
     <span class="grow"></span>
-    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html">Help desk</a><a href="ballot.html" aria-current="page">Ballot</a><a href="wall/moderate.html">Wall</a></nav>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html">Help desk</a><a href="ballot.html" aria-current="page">Ballot</a><a href="wall-moderate.html">Wall</a></nav>
   </header>
 
   <p class="muted" id="loading">Loading…</p>
@@ -73,7 +73,7 @@
         <div class="bar">
           <span class="state" id="state"><i></i><span id="stateText">Not open</span></span>
           <span class="grow"></span>
-          <button class="btn small" id="screenBtn">Show voting code on the big screen</button>
+          <button class="btn small" id="screenBtn">Show voting code on the big screen ↗</button>
         </div>
         <p class="clockline" id="clockline"></p>
         <div class="bar" id="openBar">
@@ -295,12 +295,21 @@
     cap.append(document.createTextNode(open ? "Scan with your phone camera · " : "Voting isn't open · "), el("b", null, `${votes.length} ${votes.length === 1 ? "vote" : "votes"}`));
     if (open && ballot.closes_at) cap.append(document.createTextNode(` · closes in ${mmss(Math.max(0, Math.round((Date.parse(ballot.closes_at) - Date.now()) / 1000)))}`));
   }
-  $("screenBtn").addEventListener("click", async () => {
+  // The big screen opens in its own tab (ballot.html?screen=1) so this page stays usable.
+  const SCREEN_MODE = new URLSearchParams(location.search).get("screen") === "1";
+  $("screenBtn").addEventListener("click", () => { window.open("ballot.html?screen=1", "_blank"); });
+  function openScreen() {
+    document.title = "Voting code · OMAG 50";
     $("sQr").textContent = ""; $("sQr").appendChild(qrSvg(voteUrl)); $("screen").hidden = false; renderScreen();
-    try { await document.documentElement.requestFullscreen(); } catch (e) { /* stays as an overlay */ }
-  });
-  const closeScreen = () => { $("screen").hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  }
+  const toggleFull = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => {}); };
+  const closeScreen = () => {
+    if (SCREEN_MODE) { window.close(); setTimeout(() => { location.href = "ballot.html"; }, 200); return; }
+    $("screen").hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
   $("screenX").addEventListener("click", closeScreen);
+  $("screen").addEventListener("dblclick", toggleFull);
+  addEventListener("keydown", (e) => { if ((e.key === "f" || e.key === "F") && !$("screen").hidden && !e.metaKey && !e.ctrlKey) toggleFull(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("screen").hidden) closeScreen(); });
 
   /* ---------- start ---------- */
@@ -311,6 +320,7 @@
     const dl = $("pWhoList"); attendees.forEach((a) => { const o = el("option"); o.value = whoText(a); dl.appendChild(o); });
     await loadBallot(); await loadVotes(); renderFinalists();
     $("loading").hidden = true; $("app").hidden = false;
+    if (SCREEN_MODE) openScreen();
     // live: votes every 3 seconds while open, the clock every second
     setInterval(async () => { if (document.hidden) return; try { const was = isOpen(); await loadBallot(); if (isOpen() || was) await loadVotes(); renderState(); } catch (e) {} }, 3000);
     setInterval(() => { if (isOpen()) renderState(); }, 1000);
