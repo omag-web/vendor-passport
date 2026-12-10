@@ -40,9 +40,9 @@
     color: #fff;
     padding: calc(26px + env(safe-area-inset-top, 0px)) 22px 26px;
     border-bottom: 6px solid var(--accent);
-    text-align: center;
   }
-  .logo { display: block; width: min(62vw, 240px); height: auto; margin: 0 auto 16px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.35)); }
+  .logo { display: block; width: 130px; height: auto; margin: 0 0 12px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .event { margin: 0 0 8px; font-size: 15px; line-height: 1.35; color: #b9c2d0; }
   h1 {
     font-family: "Instrument Serif", Georgia, serif;
@@ -157,9 +157,9 @@
 </head>
 <body>
 <header>
-  <img class="logo" id="logo" src="images/omag50-logo-dark-bg.webp" alt="OMAG 50: Risk, Resilience &amp; The Road Ahead" width="240" height="186">
-  <p class="event" id="eventLine"></p>
-  <h1 id="wallTitle">OMAG 50 Wall</h1>
+  <img class="logo" id="logo" src="images/omag50-logo-dark-bg.webp" alt="OMAG 50: Risk, Resilience &amp; The Road Ahead" width="130" height="101">
+  <p class="event" id="eventLine" style="margin:0"></p>
+  <h1 id="wallTitle" class="sr-only">OMAG 50 Wall</h1>
 </header>
 
 <main>
