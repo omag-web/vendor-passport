@@ -13,7 +13,7 @@
       ]
     },
     {
-      "source": "/(admin|vendor|signs|draw|sessions|staff)\\.html",
+      "source": "/(admin|vendor|signs|draw|sessions|staff|helpdesk)\\.html",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
         { "key": "Cache-Control", "value": "no-store" }

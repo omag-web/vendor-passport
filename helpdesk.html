@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help desk · OMAG 50</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .grow { flex: 1 1 auto; }
+  .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .desk { grid-template-columns: minmax(0, 1fr); } }
+  .find input { font-size: 20px; padding: 16px 18px; background: var(--white); }
+  .results { list-style: none; margin: 12px 0 0; padding: 6px 0; border-radius: 22px; background: var(--white); box-shadow: 0 0 0 1px var(--line); max-height: 60vh; overflow-y: auto; }
+  .results li + li { border-top: 1px solid var(--line); }
+  .results button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .results button:hover, .results button[aria-selected=true] { background: var(--paper); }
+  .results .nm { font-size: 17px; font-weight: 500; } .results .sub { font-size: 13px; color: var(--ink-3); }
+  .results .reg { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink-3); font-size: 14px; }
+  .hint { font-size: 14px; color: var(--ink-3); padding: 18px 4px; }
+  .card { text-align: center; }
+  .card h2 { font-size: 40px; line-height: 1.05; margin: 2px 0 4px; }
+  .card .town { color: var(--ink-2); font-size: 16px; }
+  .qr { width: min(340px, 100%); margin: 20px auto 10px; padding: 14px; border-radius: 24px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+  .qr svg { display: block; width: 100%; height: auto; }
+  .say { font-size: 18px; margin: 6px 0 4px; }
+  .timer { font-size: 13px; color: var(--ink-3); }
+  .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+  .stamps { margin-top: 22px; text-align: left; border-top: 1px solid var(--line); padding-top: 16px; }
+  .stamps ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .stamps li { padding: 6px 12px; border-radius: 16px; background: var(--paper); font-size: 13px; }
+  .addvisit { display: flex; gap: 8px; margin-top: 12px; }
+  .addvisit select { flex: 1; }
+  .tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+  .tag.out { background: var(--paper); color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .confirm { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: #fdf3f2; box-shadow: inset 0 0 0 1px rgba(180,35,42,.25); text-align: left; }
+  .confirm p { margin: 0 0 10px; font-size: 14px; color: #7c1a1f; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; } .check input { width: 18px; height: 18px; accent-color: var(--navy); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <img src="assets/omag50-logo-light.webp" alt="OMAG 50" width="104" height="80" style="height:auto;margin-right:8px">
+    <div><div class="kicker">Vendor Passport · Admin</div><h1>Help desk</h1></div>
+    <span class="grow"></span>
+    <nav class="adminnav"><a href="admin.html">Vendors</a><a href="sessions.html">Schedule</a><a href="signs.html">Booth signs</a><a href="draw.html">Drawing</a><a href="helpdesk.html" aria-current="page">Help desk</a></nav>
+  </header>
+
+  <p class="muted" id="loading">Loading…</p>
+  <section class="desk" id="app" hidden>
+    <div>
+      <label class="find"><span class="sr">Find an attendee</span>
+        <input id="q" type="search" placeholder="Name, city or town, or registration #" autocomplete="off" spellcheck="false"></label>
+      <ul class="results" id="results" role="listbox" aria-label="Attendees" hidden></ul>
+      <p class="hint" id="hint">Start typing a name. <span id="count"></span></p>
+      <button class="btn small" id="walkinBtn" type="button">Add someone who isn't listed</button>
+      <form class="panel" id="walkin" hidden style="margin-top: 14px" autocomplete="off">
+        <h2 style="margin-bottom: 12px">Add an attendee</h2>
+        <div class="row2">
+          <div class="field"><label for="w_reg">Registration #</label><input id="w_reg" type="text" placeholder="From registration"></div>
+          <div class="field"><label for="w_town">City or town</label><input id="w_town" type="text"></div>
+        </div>
+        <div class="field"><label for="w_name">Name</label><input id="w_name" type="text"></div>
+        <div class="field"><label for="w_email">Email</label><input id="w_email" type="email"><span class="hint" style="padding: 0">Shared with a vendor only if they choose "Share my contact".</span></div>
+        <label class="check"><input type="checkbox" id="w_out"> OMAG staff or vendor (can't win)</label>
+        <p class="err" id="w_err" style="font-size: 13px; color: var(--bad)"></p>
+        <div class="btns" style="justify-content: flex-start"><button class="btn gold small" type="submit">Add and show passport</button><button class="btn small" type="button" id="walkinCancel">Cancel</button></div>
+      </form>
+    </div>
+
+    <div class="panel card" id="card" aria-live="polite">
+      <p class="hint" style="padding: 40px 10px">Find someone on the left. Their passport code shows here for them to scan with their phone camera.</p>
+    </div>
+  </section>
+  <p class="demo" id="demo" hidden>Demo mode: sample data in this browser only.</p>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script>
+{
+  const API = window.PassportAPI, $ = (id) => document.getElementById(id);
+  const cfg = window.PASSPORT_CONFIG || {};
+  const passBase = cfg.PASSPORT_URL || new URL("passport.html", location.href).href.split("?")[0];
+  const SHOW_SECONDS = 90;   // the code clears itself so it isn't left on screen for the next person
+  let me, attendees = [], vendors = [], current = null, hideTimer = null, active = -1;
+
+  if (!API.LIVE) $("demo").hidden = false;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function toast(msg) {
+    const t = $("toast"); t.textContent = "";
+    const c = el("span", "chip"); c.appendChild(el("span", "dot", "✓")); c.appendChild(document.createTextNode(msg)); t.appendChild(c);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.textContent = ""), 2600);
+  }
+  const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const localDay = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+  function qrSvg(text) {
+    const q = qrcode(0, "M"); q.addData(text); q.make();
+    const n = q.getModuleCount(), m = 2, size = n + m * 2, NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`); svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Passport QR code");
+    let d = ""; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", size); bg.setAttribute("height", size); bg.setAttribute("fill", "#fff");
+    const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("fill", "#131416");
+    svg.append(bg, p); return svg;
+  }
+
+  /* ---------- search ---------- */
+  function search() {
+    const q = norm($("q").value.trim()), ul = $("results");
+    ul.textContent = ""; active = -1;
+    if (q.length < 2) { ul.hidden = true; $("hint").hidden = false; return; }
+    const words = q.split(/\s+/);
+    const hits = attendees.filter((a) => { const hay = norm(`${a.name} ${a.municipality || ""} ${a.reg_id}`); return words.every((w) => hay.includes(w)); }).slice(0, 25);
+    $("hint").hidden = hits.length > 0;
+    if (!hits.length) $("hint").textContent = "No one matches. Check the spelling, try their city or town, or add them below.";
+    ul.hidden = !hits.length;
+    hits.forEach((a, i) => {
+      const li = el("li"), b = el("button"); b.type = "button"; b.setAttribute("role", "option"); b.dataset.i = i;
+      const t = el("span"); t.append(el("div", "nm", a.name), el("div", "sub", a.municipality || ""));
+      b.append(t, el("span", "reg", "#" + a.reg_id));
+      b.addEventListener("click", () => show(a));
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
+  $("q").addEventListener("input", search);
+  $("q").addEventListener("keydown", (e) => {
+    const opts = [...$("results").querySelectorAll("button")]; if (!opts.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+      opts.forEach((o, i) => o.setAttribute("aria-selected", String(i === active))); opts[active].scrollIntoView({ block: "nearest" });
+    }
+    if (e.key === "Enter") { e.preventDefault(); opts[Math.max(active, 0)].click(); }
+  });
+
+  /* ---------- the passport card ---------- */
+  function clearCard() {
+    clearInterval(hideTimer); current = null;
+    const c = $("card"); c.textContent = "";
+    const p = el("p", "hint", "Find someone on the left. Their passport code shows here for them to scan with their phone camera."); p.style.padding = "40px 10px";
+    c.appendChild(p);
+  }
+
+  async function show(a) {
+    current = a; clearInterval(hideTimer);
+    const c = $("card"); c.textContent = "";
+    c.appendChild(el("div", "kicker", "#" + a.reg_id));
+    c.appendChild(el("h2", null, a.name));
+    c.appendChild(el("div", "town", a.municipality || ""));
+    if (!a.eligible) { const t = el("span", "tag out", "Can't win: staff or vendor"); t.style.marginTop = "8px"; c.appendChild(t); }
+    const box = el("div", "qr"); box.appendChild(qrSvg(`${passBase}?p=${encodeURIComponent(a.pass_token)}`)); c.appendChild(box);
+    c.appendChild(el("p", "say", "Open your camera and point it at this code."));
+    const timer = el("div", "timer"); c.appendChild(timer);
+    let left = SHOW_SECONDS;
+    const tick = () => { timer.textContent = `Clears in ${left} seconds`; if (left-- <= 0) clearCard(); };
+    tick(); hideTimer = setInterval(tick, 1000);
+
+    const btns = el("div", "btns");
+    const done = el("button", "btn gold", "Done"); done.type = "button"; done.addEventListener("click", () => { clearCard(); $("q").value = ""; search(); $("q").focus(); });
+    const more = el("button", "btn", "+30 seconds"); more.type = "button"; more.addEventListener("click", () => { left += 30; tick(); });
+    const move = el("button", "btn", "Move to a new phone"); move.type = "button";
+    btns.append(done, more, move); c.appendChild(btns);
+
+    // lost or replaced phone: a new code, and the old phone's passport stops working
+    move.addEventListener("click", () => {
+      if (c.querySelector(".confirm")) return;
+      const box2 = el("div", "confirm");
+      box2.appendChild(el("p", null, `Make a new passport code for ${a.name}? Their stamps stay. The passport on their old phone stops working.`));
+      const b2 = el("div", "btns"); b2.style.justifyContent = "flex-start"; b2.style.marginTop = "0";
+      const go = el("button", "btn small", "Make a new code"); go.type = "button";
+      const no = el("button", "btn small", "Cancel"); no.type = "button"; no.addEventListener("click", () => box2.remove());
+      go.addEventListener("click", async () => {
+        const bytes = crypto.getRandomValues(new Uint8Array(12));
+        const token = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+        try { const u = await API.updateAttendee(a.id, { pass_token: token }); Object.assign(a, u); toast("New passport code made"); show(a); }
+        catch (err) { toast("Couldn't change it: " + err.message); }
+      });
+      b2.append(go, no); box2.appendChild(b2); c.appendChild(box2);
+    });
+
+    // today's stamps, and adding a visit the vendor confirms
+    const st = el("div", "stamps"); c.appendChild(st);
+    st.appendChild(el("div", "kicker", "Today's stamps"));
+    let p = null;
+    try { p = await API.passportGet(a.pass_token); } catch (e) { /* shown below */ }
+    if (current !== a) return;
+    const list = el("ul");
+    if (p && p.stamps.length) p.stamps.forEach((s) => list.appendChild(el("li", null, `${s.short_name}${s.booth ? " · " + s.booth : ""}`)));
+    else list.appendChild(el("li", null, p && !p.open ? "Stamps open on the conference days" : "None yet"));
+    st.appendChild(list);
+    if (p) st.appendChild(el("p", "timer", `${p.stamps.length} of ${p.threshold} booths today`));
+    const form = el("form", "addvisit");
+    const sel = el("select"); sel.setAttribute("aria-label", "Booth to add");
+    const have = new Set(p ? p.stamps.map((s) => s.code) : []);
+    sel.appendChild(Object.assign(el("option", null, "Add a visit the vendor confirms…"), { value: "" }));
+    vendors.filter((v) => v.status === "approved" && !have.has(v.booth_code))
+      .sort((x, y) => (parseInt(x.booth, 10) || 9999) - (parseInt(y.booth, 10) || 9999))
+      .forEach((v) => { const o = el("option", null, `${v.booth ? v.booth + " · " : ""}${v.short_name || v.company}`); o.value = v.id; sel.appendChild(o); });
+    const add = el("button", "btn small", "Add"); add.type = "submit";
+    form.append(sel, add); st.appendChild(form);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); if (!sel.value) return;
+      try { const r = await API.addStaffStamp(a.id, sel.value, (p && p.day) || localDay(), me.email); toast(r === "added" ? "Visit added" : "They already have that booth today"); show(a); }
+      catch (err) { toast("Couldn't add: " + err.message); }
+    });
+  }
+
+  /* ---------- walk-ins ---------- */
+  $("walkinBtn").addEventListener("click", () => { $("walkin").hidden = false; $("walkinBtn").hidden = true; $("w_name").value = $("q").value.trim(); $("w_reg").focus(); });
+  $("walkinCancel").addEventListener("click", () => { $("walkin").hidden = true; $("walkinBtn").hidden = false; });
+  $("walkin").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("w_err").textContent = "";
+    const row = { reg_id: $("w_reg").value.trim(), name: $("w_name").value.trim(), municipality: $("w_town").value.trim() || null,
+      email: $("w_email").value.trim().toLowerCase() || null, eligible: !$("w_out").checked };
+    if (!row.reg_id || !row.name) return ($("w_err").textContent = "Registration # and name are needed.");
+    if (attendees.some((a) => a.reg_id === row.reg_id)) return ($("w_err").textContent = `#${row.reg_id} is already on the list. Search for it instead.`);
+    try {
+      await API.insertAttendees([row]);
+      attendees = await API.listAttendees();
+      const a = attendees.find((x) => x.reg_id === row.reg_id);
+      $("walkin").reset(); $("walkin").hidden = true; $("walkinBtn").hidden = false;
+      toast(`Added ${row.name}`); if (a) show(a);
+    } catch (err) { $("w_err").textContent = "Couldn't add: " + err.message; }
+  });
+
+  (async () => {
+    me = await API.currentAdmin();
+    if (!me || me.notAdmin) { location.href = "admin.html"; return; }
+    [attendees, vendors] = await Promise.all([API.listAttendees(), API.listVendors()]);
+    $("count").textContent = `${attendees.length} attendees loaded.`;
+    $("loading").hidden = true; $("app").hidden = false; $("q").focus();
+    // keep the list fresh while the desk is open (new registrations, eligibility changes)
+    setInterval(async () => { if (!document.hidden) try { attendees = await API.listAttendees(); $("count").textContent = `${attendees.length} attendees loaded.`; } catch (e) {} }, 120000);
+  })();
+}
+</script>
+</body>
+</html>
