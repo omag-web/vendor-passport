@@ -38,14 +38,15 @@
       linear-gradient(90deg, rgba(217,191,140,.13) 1px, transparent 1px);
     background-size: 24px 24px;
     color: #fff;
-    padding: calc(22px + env(safe-area-inset-top, 0px)) 22px 24px;
+    padding: calc(26px + env(safe-area-inset-top, 0px)) 22px 26px;
     border-bottom: 6px solid var(--accent);
+    text-align: center;
   }
-  .logo { display: block; max-width: 220px; max-height: 72px; width: auto; height: auto; object-fit: contain; margin: 0 0 14px; }
+  .logo { display: block; width: min(62vw, 240px); height: auto; margin: 0 auto 16px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.35)); }
   .event { margin: 0 0 8px; font-size: 15px; line-height: 1.35; color: #b9c2d0; }
   h1 {
     font-family: "Instrument Serif", Georgia, serif;
-    font-weight: 700;
+    font-weight: 400;
     font-size: 44px;
     line-height: .95;
     margin: 0;
@@ -156,7 +157,7 @@
 </head>
 <body>
 <header>
-  <img class="logo" id="logo" alt="" hidden>
+  <img class="logo" id="logo" src="images/omag50-logo-dark-bg.webp" alt="OMAG 50: Risk, Resilience &amp; The Road Ahead" width="240" height="186">
   <p class="event" id="eventLine"></p>
   <h1 id="wallTitle">OMAG 50 Wall</h1>
 </header>
@@ -214,13 +215,7 @@
   const api = window.WallAPI;
   const $ = (id) => document.getElementById(id);
 
-  $("eventLine").textContent = `${EVENT.eventLine1}, ${EVENT.eventLine2}`;
-  if (EVENT.logo) {
-    const logo = $("logo");
-    logo.alt = EVENT.eventLine1;
-    logo.onload = () => { logo.hidden = false; $("eventLine").textContent = EVENT.eventLine2; };
-    logo.src = encodeURI(EVENT.logo);
-  }
+  $("eventLine").textContent = EVENT.eventLine2; // the logo carries the event name
   $("wallTitle").textContent = EVENT.wallTitle;
   $("prompt").textContent = EVENT.prompt;
   $("message").maxLength = EVENT.maxLength;
