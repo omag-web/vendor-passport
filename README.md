@@ -144,7 +144,7 @@ Lives in `wall/`. Same Supabase project and staff logins as everything else; run
 | Page | Who | Address |
 | --- | --- | --- |
 | `wall/` | Attendees post a shout-out or photo (the QR on the TV points here) | https://omag50.vercel.app/wall/ |
-| `wall/moderate.html` | Staff approve, reject, remove (any account on the admins list) | https://omag50.vercel.app/wall/moderate.html |
+| `wall-moderate.html` | Staff approve, reject, remove: the "Wall" tab in staff admin | https://omag50.vercel.app/wall-moderate.html |
 | `wall/wall.html` | The TV page. Add it to ProPresenter as a web page | https://omag50.vercel.app/wall/wall.html |
 
 Add `?clear=1` to the TV address to use ProPresenter's background, `?fs=0` to hide the full-screen button.
