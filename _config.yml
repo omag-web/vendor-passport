@@ -1,0 +1,6 @@
+# GitHub Pages copy of the site. The pages are plain HTML; these folders aren't part of it.
+exclude:
+  - native
+  - supabase
+  - .github
+  - README.md
