@@ -39,6 +39,11 @@
   .tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
   .tag.out { background: var(--paper); color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .remove { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
+  .linkbtn { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; color: var(--ink-3); text-decoration: underline; cursor: pointer; }
+  .confirm { padding: 14px; border-radius: 16px; background: #fbefee; box-shadow: inset 0 0 0 1px rgba(160,40,40,.25); }
+  .confirm p { margin: 0 0 10px; font-size: 14px; color: var(--ink); line-height: 1.45; }
+  .btn.danger { background: var(--bad); color: #fff; box-shadow: none; }
   .confirm { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: #fdf3f2; box-shadow: inset 0 0 0 1px rgba(180,35,42,.25); text-align: left; }
   .confirm p { margin: 0 0 10px; font-size: 14px; color: #7c1a1f; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; }
@@ -228,6 +233,34 @@
       try { const r = await API.addStaffStamp(a.id, sel.value, (p && p.day) || localDay(), me.email); toast(r === "added" ? "Visit added" : "They already have that booth today"); show(a); }
       catch (err) { toast("Couldn't add: " + err.message); }
     });
+    c.appendChild(removeControls(a));
+  }
+
+  /* ---------- removing someone ---------- */
+  function removeControls(a) {
+    const box = el("div", "remove");
+    const ask = el("button", "linkbtn", "Remove from the list"); ask.type = "button";
+    ask.addEventListener("click", () => {
+      clearInterval(hideTimer); // keep the card up while deciding
+      box.textContent = "";
+      const c = el("div", "confirm");
+      c.appendChild(el("p", null, `Remove ${a.name}? Their passport stops working, and their booth visits and Innovation Challenge vote are deleted. This can't be undone.`));
+      const row = el("div", "btns"); row.style.justifyContent = "flex-start";
+      const yes = el("button", "btn small danger", "Remove"); yes.type = "button";
+      const no = el("button", "btn small", "Keep"); no.type = "button";
+      yes.addEventListener("click", async () => {
+        yes.disabled = no.disabled = true;
+        try {
+          await API.deleteAttendee(a.id);
+          attendees = attendees.filter((x) => x.id !== a.id);
+          clearCard(); search(); toast(`Removed ${a.name}`);
+        } catch (err) { yes.disabled = no.disabled = false; c.appendChild(el("p", null, "Couldn't remove: " + err.message)); }
+      });
+      no.addEventListener("click", () => show(a));
+      row.append(yes, no); c.appendChild(row); box.appendChild(c); yes.focus();
+    });
+    box.appendChild(ask);
+    return box;
   }
 
   /* ---------- walk-ins ---------- */
