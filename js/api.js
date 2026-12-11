@@ -154,6 +154,11 @@
     },
     removeWinner: async (id) => must(await client().from("winners").delete().eq("id", id)),
     updateAttendee: async (id, patch) => must(await client().from("attendees").update(patch).eq("id", id).select().single()),
+    // Removes the attendee; their booth visits, shares and vote go with them (on delete cascade).
+    deleteAttendee: async (id) => {
+      const gone = must(await client().from("attendees").delete().eq("id", id).select("id"));
+      if (!gone.length) throw new Error("Not removed. Check that this account is on the admins list.");
+    },
     addStaffStamp: async (attendeeId, vendorId, day, email) => {
       const rows = must(await client().from("stamps").upsert(
         { attendee_id: attendeeId, vendor_id: vendorId, event_day: day, source: "staff", added_by: email },
@@ -438,6 +443,12 @@
     },
     removeWinner: async (id) => { const db = load(); db.winners = db.winners.filter((w) => w.id !== id); store(db); return wait(); },
     updateAttendee: async (id, patch) => { const db = load(); const a = db.attendees.find((x) => x.id === id); Object.assign(a, patch); store(db); return wait(a); },
+    deleteAttendee: async (id) => {
+      const db = load(); db.attendees = db.attendees.filter((a) => a.id !== id);
+      db.stamps = (db.stamps || []).filter((x) => x.attendee_id !== id);
+      if (db.ballot) db.ballot.votes = (db.ballot.votes || []).filter((v) => v.attendee_id !== id);
+      store(db); return wait();
+    },
     addStaffStamp: async (attendeeId, vendorId, day, email) => {
       const db = load();
       if (db.stamps.some((s) => s.attendee_id === attendeeId && s.vendor_id === vendorId && s.event_day === day)) return "already";
