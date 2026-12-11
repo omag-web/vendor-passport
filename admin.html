@@ -30,6 +30,14 @@
   tr.row { cursor: pointer; } tr.row:hover td { background: var(--paper); } tr.row.sel td { background: #fbf7ee; }
   .st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
   .st i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .addgrid { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr auto; gap: 10px; }
+  .addgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  @media (max-width: 800px) { .addgrid { grid-template-columns: 1fr 1fr; } }
+  .preview { margin-top: 12px; max-height: 280px; overflow: auto; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); background: var(--white); padding: 6px 10px; }
+  .preview table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .preview th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding: 6px 8px; }
+  .preview td { padding: 6px 8px; border-top: 1px solid var(--line); }
+  .preview .pvnote { color: var(--ink-3); font-size: 12px; } .preview .pvwarn { margin: 6px 8px; font-size: 13px; color: #8a5a12; }
   .st.not_started i { border: 1.5px dashed var(--c45); } .st.submitted i { background: var(--slate); } .st.approved i { background: var(--gold); }
   .num { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--c60); white-space: nowrap; }
   .detail { position: sticky; top: 16px; }
@@ -86,15 +94,30 @@
     <div class="bar" style="margin-top: 0">
       <button class="btn small" id="copyAll">Copy mail-merge list</button>
       <button class="btn small" id="copyRemind">Copy reminder list (not started)</button>
-      <button class="btn small" id="importBtn">Import vendors</button>
+      <button class="btn small gold" id="addBtn">Add a vendor</button>
+      <button class="btn small" id="importBtn">Import a list</button>
     </div>
 
+    <form class="panel" id="addPanel" hidden style="margin-bottom: 18px" novalidate>
+      <h2 style="margin-bottom: 8px">Add a vendor</h2>
+      <p class="muted" style="margin: 0 0 12px">Only the company is required. They get a private link to fill in their own card.</p>
+      <div class="addgrid">
+        <label>Company <input id="a_company" type="text" autocomplete="off" required></label>
+        <label>Contact name <input id="a_name" type="text" autocomplete="off"></label>
+        <label>Contact email <input id="a_email" type="email" autocomplete="off"></label>
+        <label>Booth <input id="a_booth" type="text" autocomplete="off" style="max-width: 110px"></label>
+      </div>
+      <div class="banner bad" id="addMsg" hidden style="margin: 12px 0 0"></div>
+      <div class="btns" style="margin-top: 12px"><button class="btn gold small" type="submit">Add vendor</button><button class="btn small" type="button" id="addCancel">Cancel</button></div>
+    </form>
+
     <div class="panel" id="importPanel" hidden style="margin-bottom: 18px">
-      <h2 style="margin-bottom: 8px">Import vendors</h2>
-      <p class="muted" style="margin: 0 0 12px">Paste from Excel or a CSV, with a header row: <code>company, contact_name, contact_email, booth</code>. Each vendor gets a private link.</p>
-      <textarea id="csv" style="min-height: 140px" placeholder="company,contact_name,contact_email,booth&#10;Acme Pipe & Supply,Dana Ortiz,dana@acme.com,14"></textarea>
+      <h2 style="margin-bottom: 8px">Import a list of vendors</h2>
+      <p class="muted" style="margin: 0 0 12px">Copy the rows from Excel or a spreadsheet and paste them here, one vendor per line, in this order: <b>company, contact name, email, booth</b>. A header row is fine but not needed. Check the preview, then Import.</p>
+      <textarea id="csv" style="min-height: 140px" placeholder="Acme Pipe & Supply, Dana Ortiz, dana@acme.com, 14&#10;Prairie Utility Services, Ken Abbott, ken@prairie.com, 7"></textarea>
+      <div id="importPreview" class="preview" hidden></div>
       <div class="banner" id="importMsg" hidden style="margin: 12px 0 0"></div>
-      <div class="btns" style="margin-top: 12px"><button class="btn gold small" id="importGo">Import</button><button class="btn small" id="importCancel">Cancel</button></div>
+      <div class="btns" style="margin-top: 12px"><button class="btn gold small" id="importGo" disabled>Import</button><button class="btn small" id="importCancel">Cancel</button><a class="btn small" id="importTemplate" download="vendors-template.csv">Download a blank template</a></div>
     </div>
 
     <div class="main">
@@ -168,6 +191,7 @@
 
   if (!API.LIVE) $("demo").hidden = false;
 
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   function toast(msg) {
     const t = $("toast"); t.innerHTML = "";
     const c = document.createElement("span"); c.className = "chip"; c.innerHTML = '<span class="dot">✓</span>';
@@ -318,28 +342,99 @@
     .concat(list.map((v) => [v.company, v.contact_name, v.contact_email, v.booth, LABEL[v.status], vendorLink(v)].map(csvCell).join(","))).join("\n");
   $("copyAll").addEventListener("click", () => copy(mergeCSV(vendors), `Copied ${vendors.length} vendors. Paste into Excel for the mail merge.`));
   $("copyRemind").addEventListener("click", () => { const l = vendors.filter((v) => v.status === "not_started"); copy(mergeCSV(l), `Copied ${l.length} vendors who haven't started`); });
-  $("importBtn").addEventListener("click", () => { $("importPanel").hidden = false; $("csv").focus(); });
-  $("importCancel").addEventListener("click", () => { $("importPanel").hidden = true; $("importMsg").hidden = true; });
-  $("importGo").addEventListener("click", async () => {
-    const msg = $("importMsg"), rows = parseCSV($("csv").value);
-    const show = (cls, t) => { msg.className = "banner " + cls; msg.textContent = t; msg.hidden = false; };
-    if (rows.length < 2) return show("bad", "Paste a header row and at least one vendor.");
-    const head = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
-    const ix = (n) => head.indexOf(n);
-    if (ix("company") < 0) return show("bad", "The header row needs a 'company' column.");
-    const existing = new Set(vendors.map((v) => v.company.trim().toLowerCase()));
-    const out = [], skipped = [];
-    for (const r of rows.slice(1)) {
-      const get = (n) => (ix(n) >= 0 ? (r[ix(n)] || "").trim() : "") || null;
-      const company = get("company"); if (!company) continue;
-      if (existing.has(company.toLowerCase())) { skipped.push(company); continue; }
-      existing.add(company.toLowerCase());
-      out.push({ company, contact_name: get("contact_name"), contact_email: get("contact_email"), booth: get("booth") });
-    }
-    if (!out.length) return show("bad", skipped.length ? "All of these are already in the list." : "No vendors found.");
+  /* ---------- add one vendor ---------- */
+  $("addBtn").addEventListener("click", () => { $("importPanel").hidden = true; $("addPanel").hidden = false; $("a_company").focus(); });
+  $("addCancel").addEventListener("click", () => { $("addPanel").reset(); $("addPanel").hidden = true; $("addMsg").hidden = true; });
+  $("addPanel").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const bad = (t) => { $("addMsg").textContent = t; $("addMsg").hidden = false; };
+    const company = $("a_company").value.trim(), email = $("a_email").value.trim();
+    if (!company) return bad("Enter the company name.");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad("That email doesn't look right. Check it, or leave it blank.");
+    if (vendors.some((v) => v.company.trim().toLowerCase() === company.toLowerCase())) return bad(`${company} is already in the list.`);
     try {
-      await API.insertVendors(out); await loadAll(); $("csv").value = "";
-      show("good", `Imported ${out.length}.` + (skipped.length ? ` Skipped ${skipped.length} already in the list: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? "…" : ""}` : ""));
+      await API.insertVendors([{ company, contact_name: $("a_name").value.trim() || null, contact_email: email.toLowerCase() || null, booth: $("a_booth").value.trim() || null }]);
+      await loadAll();
+      selected = vendors.find((v) => v.company.trim().toLowerCase() === company.toLowerCase()) || null;
+      filter = "all"; renderList(); renderDetail();
+      $("addPanel").reset(); $("addPanel").hidden = true; $("addMsg").hidden = true;
+      toast(`Added ${company}`);
+    } catch (err) { bad("Couldn't add: " + err.message); }
+  });
+
+  /* ---------- import a list (forgiving: header or not, any column names we recognize) ---------- */
+  const HEAD = {
+    company: ["company", "company_name", "vendor", "vendor_name", "business", "organization", "organisation", "exhibitor"],
+    contact_name: ["contact_name", "contact", "name", "contact_person", "representative", "rep"],
+    contact_email: ["contact_email", "email", "e-mail", "email_address", "e_mail"],
+    booth: ["booth", "booth_#", "booth_number", "booth_no", "booth_no.", "#", "table"],
+  };
+  const keyOf = (h) => h.trim().toLowerCase().replace(/[\s]+/g, "_");
+  const isEmail = (t) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t);
+  function readList(text) {
+    const rows = parseCSV(text).map((r) => r.map((c) => c.trim()));
+    if (!rows.length) return { out: [], problems: [] };
+    const first = rows[0].map(keyOf);
+    const col = {}; for (const f in HEAD) { const i = first.findIndex((h) => HEAD[f].includes(h)); if (i >= 0) col[f] = i; }
+    const hasHeader = col.company !== undefined;
+    const body = hasHeader ? rows.slice(1) : rows;
+    const out = [], problems = [];
+    body.forEach((r, n) => {
+      let rec;
+      if (hasHeader) rec = Object.fromEntries(Object.keys(HEAD).map((f) => [f, col[f] !== undefined ? (r[col[f]] || "") : ""]));
+      else {
+        // No header: company first; the cell with an @ is the email; a short number-ish cell is the booth; the rest is the contact.
+        const cells = r.filter((c) => c !== "");
+        const company = r[0] || "", rest = r.slice(1);
+        const email = rest.find(isEmail) || "";
+        const booth = rest.filter((c) => c !== email).reverse().find((c) => /^[#a-z]?\s*\d{1,4}[a-z]?$/i.test(c)) || "";
+        const name = rest.find((c) => c && c !== email && c !== booth) || "";
+        rec = { company, contact_name: name, contact_email: email, booth };
+        if (!cells.length) return;
+      }
+      rec.company = rec.company.trim();
+      rec.contact_name = rec.contact_name.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+      rec.contact_email = rec.contact_email.trim().toLowerCase();
+      rec.booth = rec.booth.replace(/^#\s*/, "").trim();
+      const line = n + 1 + (hasHeader ? 1 : 0);
+      if (!rec.company) return problems.push(`Line ${line}: no company name, skipped.`);
+      if (rec.contact_email && !isEmail(rec.contact_email)) { problems.push(`Line ${line}: "${rec.contact_email}" isn't an email, left blank.`); rec.contact_email = ""; }
+      out.push(rec);
+    });
+    return { out, problems };
+  }
+  function previewList() {
+    const pv = $("importPreview"), { out, problems } = readList($("csv").value);
+    const existing = new Set(vendors.map((v) => v.company.trim().toLowerCase()));
+    const fresh = out.filter((r) => !existing.has(r.company.toLowerCase()));
+    const dupes = out.length - fresh.length;
+    $("importGo").disabled = !fresh.length;
+    $("importGo").textContent = fresh.length ? `Import ${fresh.length}` : "Import";
+    pv.textContent = "";
+    if (!out.length && !problems.length) { pv.hidden = true; return; }
+    pv.hidden = false;
+    if (out.length) {
+      const t = el("table"); const hr = el("tr"); ["Company", "Contact", "Email", "Booth", ""].forEach((h) => hr.appendChild(el("th", null, h))); t.appendChild(hr);
+      out.slice(0, 50).forEach((r) => { const tr = el("tr"); [r.company, r.contact_name, r.contact_email, r.booth].forEach((c) => tr.appendChild(el("td", null, c || "—")));
+        tr.appendChild(el("td", "pvnote", existing.has(r.company.toLowerCase()) ? "Already listed" : "")); t.appendChild(tr); });
+      pv.appendChild(t);
+      if (out.length > 50) pv.appendChild(el("p", "muted", `…and ${out.length - 50} more.`));
+    }
+    [...problems, ...(dupes ? [`${dupes} already in the list; they'll be skipped.`] : [])].forEach((p) => pv.appendChild(el("p", "pvwarn", p)));
+  }
+  $("csv").addEventListener("input", previewList);
+  $("importTemplate").href = "data:text/csv;charset=utf-8," + encodeURIComponent("company,contact_name,contact_email,booth\n");
+  $("importBtn").addEventListener("click", () => { $("addPanel").hidden = true; $("importPanel").hidden = false; $("csv").focus(); });
+  $("importCancel").addEventListener("click", () => { $("importPanel").hidden = true; $("importMsg").hidden = true; $("importPreview").hidden = true; $("csv").value = ""; });
+  $("importGo").addEventListener("click", async () => {
+    const msg = $("importMsg"); const show = (cls, t) => { msg.className = "banner " + cls; msg.textContent = t; msg.hidden = false; };
+    const existing = new Set(vendors.map((v) => v.company.trim().toLowerCase()));
+    const out = []; for (const r of readList($("csv").value).out) { const k = r.company.toLowerCase(); if (existing.has(k)) continue; existing.add(k);
+      out.push({ company: r.company, contact_name: r.contact_name || null, contact_email: r.contact_email || null, booth: r.booth || null }); }
+    if (!out.length) return show("bad", "Nothing new to import.");
+    try {
+      await API.insertVendors(out); await loadAll(); $("csv").value = ""; previewList();
+      show("good", `Imported ${out.length} vendor${out.length === 1 ? "" : "s"}. Each has a private link to fill in their card.`);
     } catch (err) { show("bad", "Import failed: " + err.message); }
   });
 
