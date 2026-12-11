@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/styles.css">
 <style>
+  .recent { margin: 14px 4px 6px; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
   .wrap { max-width: 1280px; }
   .grow { flex: 1 1 auto; }
   .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; align-items: start; }
@@ -60,8 +61,9 @@
     <div>
       <label class="find"><span class="sr">Find an attendee</span>
         <input id="q" type="search" placeholder="Name, city or town, or registration #" autocomplete="off" spellcheck="false"></label>
+      <p class="recent" id="recentHead" hidden>Recently added</p>
       <ul class="results" id="results" role="listbox" aria-label="Attendees" hidden></ul>
-      <p class="hint" id="hint">Start typing a name. <span id="count"></span></p>
+      <p class="hint" id="hint">Start typing a name.</p>
       <button class="btn small" id="walkinBtn" type="button">Add someone who isn't listed</button>
       <form class="panel" id="walkin" hidden style="margin-top: 14px" autocomplete="off">
         <h2 style="margin-bottom: 12px">Add an attendee</h2>
@@ -123,11 +125,20 @@
   function search() {
     const q = norm($("q").value.trim()), ul = $("results");
     ul.textContent = ""; active = -1;
-    if (q.length < 2) { ul.hidden = true; $("hint").hidden = false; return; }
-    const words = q.split(/\s+/);
-    const hits = attendees.filter((a) => { const hay = norm(`${a.name} ${a.municipality || ""} ${a.reg_id}`); return words.every((w) => hay.includes(w)); }).slice(0, 25);
-    $("hint").hidden = hits.length > 0;
-    if (!hits.length) $("hint").textContent = "No one matches. Check the spelling, try their city or town, or add them below.";
+    let hits;
+    if (q.length < 2) {
+      // Nothing typed yet: the most recently added people, so the list never looks empty.
+      hits = [...attendees].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""))).slice(0, 8);
+      $("recentHead").hidden = !hits.length;
+      $("hint").hidden = false;
+      $("hint").textContent = attendees.length ? `Type a name, city or registration number to search all ${attendees.length}.` : "No attendees yet. Import the registration list on the Vendors page, or add someone below.";
+    } else {
+      const words = q.split(/\s+/);
+      hits = attendees.filter((a) => { const hay = norm(`${a.name} ${a.municipality || ""} ${a.reg_id}`); return words.every((w) => hay.includes(w)); }).slice(0, 25);
+      $("recentHead").hidden = true;
+      $("hint").hidden = hits.length > 0;
+      if (!hits.length) $("hint").textContent = "No one matches. Check the spelling, try their city or town, or add them below.";
+    }
     ul.hidden = !hits.length;
     hits.forEach((a, i) => {
       const li = el("li"), b = el("button"); b.type = "button"; b.setAttribute("role", "option"); b.dataset.i = i;
@@ -230,7 +241,7 @@
     if (attendees.some((a) => a.reg_id === row.reg_id)) return ($("w_err").textContent = `#${row.reg_id} is already on the list. Search for it instead.`);
     try {
       await API.insertAttendees([row]);
-      attendees = await API.listAttendees();
+      attendees = await API.listAttendees(); search();
       const a = attendees.find((x) => x.reg_id === row.reg_id);
       $("walkin").reset(); $("walkin").hidden = true; $("walkinBtn").hidden = false;
       toast(`Added ${row.name}`); if (a) show(a);
@@ -241,10 +252,10 @@
     me = await API.currentAdmin();
     if (!me || me.notAdmin) { location.href = "admin.html"; return; }
     [attendees, vendors] = await Promise.all([API.listAttendees(), API.listVendors()]);
-    $("count").textContent = `${attendees.length} attendees loaded.`;
+    search();
     $("loading").hidden = true; $("app").hidden = false; $("q").focus();
     // keep the list fresh while the desk is open (new registrations, eligibility changes)
-    setInterval(async () => { if (!document.hidden) try { attendees = await API.listAttendees(); $("count").textContent = `${attendees.length} attendees loaded.`; } catch (e) {} }, 120000);
+    setInterval(async () => { if (!document.hidden) try { attendees = await API.listAttendees(); if ($("q").value.trim().length < 2) search(); } catch (e) {} }, 120000);
   })();
 }
 </script>
