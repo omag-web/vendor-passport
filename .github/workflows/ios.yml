@@ -68,7 +68,9 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
           sed "s/TEAM_ID/$APPLE_TEAM_ID/" ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
 
-      - name: Archive (signed)
+      # Archive unsigned; the export step signs it for the App Store (Apple-managed
+      # distribution signing), so no test devices are needed on the account.
+      - name: Archive
         if: env.UPLOAD == 'true'
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -78,12 +80,11 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release
           -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive"
           DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           CURRENT_PROJECT_VERSION=${{ github.run_number }}
-          -allowProvisioningUpdates
-          -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           archive | tail -n 40
 
-      - name: Upload to TestFlight
+      - name: Sign and upload to TestFlight
         if: env.UPLOAD == 'true'
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
