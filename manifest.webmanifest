@@ -1,7 +1,7 @@
 {
-  "name": "The Road Ahead · OMAG 50",
-  "short_name": "Road Ahead",
-  "description": "The OMAG 50 conference app: schedule, map, exhibitors and the vendor passport, June 2–4, 2027.",
+  "name": "OMAG 50th",
+  "short_name": "OMAG 50th",
+  "description": "The OMAG 50th conference app: schedule, map, exhibitors and the vendor passport, June 2–4, 2027.",
   "start_url": "./#schedule",
   "scope": "./",
   "display": "standalone",
