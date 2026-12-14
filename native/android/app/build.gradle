@@ -44,6 +44,8 @@ android {
             // mapping file, so Play can still read crash reports.
             minifyEnabled true
             shrinkResources true
+            // Pack native debug symbols (the scanner's barcode reader) into the .aab for Play crash reports.
+            ndk { debugSymbolLevel 'SYMBOL_TABLE' }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
