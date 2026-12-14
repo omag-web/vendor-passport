@@ -4,6 +4,7 @@ set -u
 APK="$1"; mkdir -p screens
 adb wait-for-device
 adb install -r "$APK"
+adb shell pm grant org.omag.roadahead android.permission.CAMERA || true
 adb logcat -c
 adb shell am start -n org.omag.roadahead/.MainActivity
 sleep 25
@@ -25,5 +26,10 @@ tap Map; shot 2-map
 tap Exhibitors; shot 3-exhibitors
 tap Passport; shot 4-passport
 echo "UI-TEXT-PASSPORT"; dump | grep -o 'text="[^"]\+"' | head -40
+# The native QR scanner must still open after R8 shrinking.
+tap "Scan my badge"; sleep 4; shot 5-scanner
+echo "SCANNER-ACTIVITY $(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity')"
+adb shell input keyevent KEYCODE_BACK; sleep 3; shot 6-after-scan
+echo "APP-ALIVE $(adb shell pidof org.omag.roadahead)"
 echo "LOGCAT-ERRORS"; adb logcat -d | grep -iE "Capacitor/Console|chromium.*(error|Uncaught)|AndroidRuntime|FATAL" | grep -viE "verbose|DevTools" | tail -40
 for f in screens/*.png; do echo "B64 $(basename "$f") $(base64 -w0 "$f")"; done

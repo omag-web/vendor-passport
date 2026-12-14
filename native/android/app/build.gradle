@@ -37,8 +37,13 @@ android {
     }
     buildTypes {
         release {
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) signingConfig signingConfigs.release
-            minifyEnabled false
+            // Play upload key when the GitHub secrets are present; otherwise the debug key, so test copies
+            // of the release build (the emulator check) can be installed.
+            signingConfig System.getenv("ANDROID_KEYSTORE_PATH") ? signingConfigs.release : signingConfigs.debug
+            // Shrink and obfuscate with R8 (Google Play flags 0% obfuscation). The .aab carries the
+            // mapping file, so Play can still read crash reports.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

@@ -10,7 +10,6 @@ android {
 dependencies {
     implementation project(':capacitor-barcode-scanner')
     implementation project(':capacitor-haptics')
-    implementation project(':capacitor-status-bar')
 
 }
 
