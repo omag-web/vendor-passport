@@ -11,7 +11,7 @@ name: iPhone app
 on:
   push:
     branches: [main]
-    paths: ["native/**", "index.html", "passport.html", "vote.html", "privacy.html", "support.html", "js/**", "css/**", "assets/**", "config.js", ".github/workflows/ios.yml"]
+    paths: ["native/**", "!native/android/**", "index.html", "passport.html", "vote.html", "privacy.html", "support.html", "js/**", "css/**", "assets/**", "config.js", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
       upload:
