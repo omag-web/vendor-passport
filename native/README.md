@@ -1,4 +1,4 @@
-# The Road Ahead: iPhone and iPad app
+# The Road Ahead: iPhone, iPad and Android app
 
 The attendee pages of this site (schedule, map, exhibitors, passport, vote, privacy, help)
 wrapped as a native app with [Capacitor](https://capacitorjs.com). The website is unchanged;
@@ -27,3 +27,13 @@ so Xcode can manage signing). The app record must exist in App Store Connect fir
 - Icon and launch screen: replace `resources/icon-only.png` (1024×1024) and `resources/splash.png`,
   then `npm run icons` (Node 24).
 - Locally (Node 24): `npm ci && npm run sync`.
+
+## Android
+
+`android/` is the same app for Android (application ID `org.omag.roadahead`), built on GitHub's
+Linux machines by `.github/workflows/android.yml`: a check build on every app change, and a signed
+`.aab` for Google Play from Actions → **Android app** → Run workflow (download it from the run's
+Artifacts). Signing uses the upload key in the secrets `ANDROID_KEYSTORE_B64` and
+`ANDROID_KEYSTORE_PASSWORD`; Google Play holds the real app-signing key. Android icons:
+`resources/icon-foreground.png` + `icon-background.png`, then
+`npx capacitor-assets generate --android --assetPath resources`.

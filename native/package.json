@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
     "@capacitor/barcode-scanner": "^4.0.1",
     "@capacitor/core": "^9.1.1",
     "@capacitor/haptics": "^9.0.0",

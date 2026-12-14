@@ -1,0 +1,74 @@
+# The Road Ahead Android app (native/android), built on GitHub's Linux machines (free).
+#  - Every push to main that touches the app: a check build.
+#  - Actions tab > "Android app" > Run workflow: builds the signed .aab for Google Play and keeps it
+#    as a download on the run's page (Artifacts > road-ahead-android). Upload that file in Play Console.
+#    Signing needs two repository secrets (Settings > Secrets and variables > Actions):
+#      ANDROID_KEYSTORE_B64       the upload key file (upload-key.jks), base64-encoded
+#      ANDROID_KEYSTORE_PASSWORD  its password
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ["native/**", "!native/ios/**", "index.html", "passport.html", "vote.html", "privacy.html", "support.html", "js/**", "css/**", "assets/**", "config.js", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: native
+        shell: bash  # stop on any failure, including inside pipes
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      SIGN: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: native/package-lock.json }
+
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+
+      - name: Install
+        run: npm ci
+
+      - name: Copy the site into the app
+        run: npm run www && npx cap sync android
+
+      - name: Upload key
+        if: env.SIGN == 'true'
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          for v in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Missing repository secret $v (see the top of this file)"; exit 1; fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-key.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        working-directory: native/android
+        run: ./gradlew --no-daemon bundleRelease
+
+      - name: Keep the .aab for Google Play
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: road-ahead-android
+          path: native/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-key.jks"
