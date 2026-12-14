@@ -1,4 +1,4 @@
-// Runs only inside the iPhone/iPad app (added by scripts/build-www.mjs).
+// Runs only inside the iPhone, iPad and Android app (added by scripts/build-www.mjs).
 // Gives the pages a native QR scanner and light haptics, and marks the page as the app.
 (function () {
   const cap = window.capacitorExports;
@@ -8,8 +8,7 @@
 
   const Scanner = cap.registerPlugin("CapacitorBarcodeScanner");
   const Haptics = cap.registerPlugin("Haptics");
-  const StatusBar = cap.registerPlugin("StatusBar");
-  Promise.resolve().then(() => StatusBar.setStyle({ style: "LIGHT" })).catch(() => {}); // dark text on the paper background
+  // Dark status-bar text on the paper background: set natively by SystemBars (capacitor.config.json).
 
   window.RoadAheadNative = {
     // Resolves with the code's text, or null if the person cancels.

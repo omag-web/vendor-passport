@@ -1,4 +1,4 @@
-# Runs The Road Ahead on an Android emulator and records what's on screen.
+# Runs the OMAG 50th app (the shrunk release build, debug-signed) on an Android emulator and records what's on screen.
 # Actions tab > "Android emulator check" > Run workflow. Screenshots are kept on the run's page
 # (Artifacts > emulator-screens) and printed to the log as base64 so they can be read back.
 name: Android emulator check
@@ -21,7 +21,7 @@ jobs:
         run: |
           npm ci
           npm run www && npx cap sync android
-          cd android && ./gradlew --no-daemon assembleDebug
+          cd android && ./gradlew --no-daemon assembleRelease
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -34,7 +34,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash native/scripts/emulator-check.sh native/android/app/build/outputs/apk/debug/app-debug.apk
+          script: bash native/scripts/emulator-check.sh native/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: emulator-screens, path: screens/, retention-days: 14 }
