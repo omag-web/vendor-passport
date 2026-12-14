@@ -10,8 +10,16 @@ adb shell am start -n org.omag.roadahead/.MainActivity
 sleep 25
 shot() { adb exec-out screencap -p > "screens/$1.png"; echo "SHOT $1 $(base64 -w0 "screens/$1.png" | wc -c)"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
+# Close any emulator "isn't responding" box (it belongs to the emulator's launcher, not the app).
+unstick() {
+  local b; b=$(dump | grep -o 'text="Wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
+  [ -z "$b" ] && return
+  local x1 y1 x2 y2; read x1 y1 x2 y2 <<< "$(echo "$b" | sed 's/\]\[/ /; s/[][]//g; s/,/ /g')"
+  echo "UNSTICK"; adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); sleep 2
+}
 # Tap the bottom tab whose accessibility text matches $1 (WebView content is in the tree).
 tap() {
+  unstick
   local b; b=$(dump | grep -o "text=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" | tail -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
   if [ -z "$b" ]; then b=$(dump | grep -o "content-desc=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" | tail -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]'); fi
   if [ -z "$b" ]; then echo "TAB $1 not found"; return; fi
@@ -20,6 +28,7 @@ tap() {
   local x1 y1 x2 y2; read x1 y1 x2 y2 <<< "$(echo "$b" | sed 's/\]\[/ /; s/[][]//g; s/,/ /g')"
   adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); sleep 6
 }
+unstick; sleep 3; unstick
 shot 1-schedule
 echo "UI-TEXT-SCHEDULE"; dump | grep -o 'text="[^"]\+"' | head -40
 tap Map; shot 2-map
