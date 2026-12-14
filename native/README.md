@@ -1,11 +1,11 @@
-# The Road Ahead: iPhone, iPad and Android app
+# OMAG 50th: iPhone, iPad and Android app
 
 The attendee pages of this site (schedule, map, exhibitors, passport, vote, privacy, help)
 wrapped as a native app with [Capacitor](https://capacitorjs.com). The website is unchanged;
 `scripts/build-www.mjs` copies those pages into `www/` and adds two app-only scripts
 (`js/capacitor.js` and `shell/native.js`, which gives the pages the iPhone's own QR scanner).
 
-- App name on the home screen: **Road Ahead** · Bundle ID: `org.omag.roadahead`
+- App name on the home screen: **OMAG 50th** · Bundle ID: `org.omag.roadahead`
 - Builds run on a GitHub-hosted Mac: `.github/workflows/ios.yml`. No Mac needed.
 - Staff pages, the wall and the big screens stay on the website.
 
