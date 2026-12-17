@@ -1,16 +1,23 @@
 # OMAG 50 · Vendor Passport
 
-The digital vendor passport and daily raffles for OMAG's 50th anniversary conference.
+The **OMAG 50th** conference app (June 2–4, 2027, OKANA Resort, Oklahoma City): schedule, map, exhibitors,
+the digital vendor passport and daily drawings, the Innovation Challenge ballot, and the shout-out wall,
+plus the staff pages that run them. The same pages ship as the iPhone/iPad and Android app (see
+[Phone apps](#phone-apps)).
+
+Live at **https://omag50.vercel.app** (Vercel, deploys every push to `main`) and on GitHub Pages at
+omag-web.github.io/vendor-passport. Static files only, no build step, with Supabase as the database.
 
 - `index.html`: **the conference app** attendees open (omag50.vercel.app). Schedule (by day, track filters,
-  "My schedule" stars kept on the phone, "Now" highlight in Oklahoma time), exhibitors (approved vendor cards),
-  and their passport. Installs to the home screen (`manifest.webmanifest`). If the connection drops it shows the
+  "My schedule" stars kept on the phone, "Now" highlight in Oklahoma time), map (SVG floor plan),
+  exhibitors (approved vendor cards), and their passport. Installs to the home screen (`manifest.webmanifest`). If the connection drops it shows the
   last copy saved on the phone. Add `?now=2027-06-02T10:45` to the address to preview a moment of the event.
 - `sessions.html` (admin): the schedule. Edit, add, duplicate, delete, show or hide items, and import sessions
   from a spreadsheet. A breakout block ("Breakout 1") disappears from the app once sessions starting at the same
   time are added. The program was filled from the OMAG 50 Conference Working Plan (`js/agenda-seed.js`).
 - `helpdesk.html` (admin): registration and help desk. Find an attendee and show their passport QR to scan, add
-  walk-ins, move a passport to a new phone, see today's stamps and add a visit the vendor confirms.
+  walk-ins, move a passport to a new phone, see today's stamps, add a visit the vendor confirms, and remove an
+  attendee (their passport stops working and their visits and vote are deleted).
 - `vote.html` + `ballot.html` (admin): the Innovation Challenge ballot. One vote per eligible attendee (the same
   "can't win" flag as the drawing excludes staff and vendors), only while staff have voting open, with an
   optional timer. Staff enter finalists, open and close voting, watch results (numbers can be hidden), show the
@@ -34,13 +41,19 @@ The digital vendor passport and daily raffles for OMAG's 50th anniversary confer
   the event the same page shows their visit counts and the attendees who shared their contact.
 - `passport.html`: what every booth QR code opens. Stamps the attendee's passport and shows the vendor's card.
   Before the event, or on a phone with no passport yet, it shows the card only.
-- `admin.html`: staff sign in, import vendors, copy the mail-merge list, review and approve cards, lock editing.
+- `admin.html`: staff sign in, add a vendor with the form or import a list (paste, or drop a CSV or Excel file:
+  column names are matched loosely), copy the mail-merge list, review and approve cards, lock editing.
+- **Importing files** (`js/filedrop.js`): every import box (Vendors, Schedule, Drawing → Attendees) takes a
+  dragged or chosen CSV or Excel file. Excel is read with SheetJS, loaded only when needed; the rows land in the
+  box so the usual check and preview run before anything is saved.
+- `privacy.html` and `support.html`: the privacy policy and help page the app stores link to.
+- `review.html` (noindex): the page App Review testers use. It works with the App Review Test Booth and the
+  #0000 test attendee (see [After a store review](#after-a-store-review)).
 - `signs.html` (admin): print one table tent per approved vendor, with its permanent QR code and six-letter code.
 - `draw.html` (admin): the daily drawing. Who qualified each day, flagged scans, a random draw with alternates,
   adding a visit by hand, importing attendees, and the rules (booths per day, stamp days).
 - `supabase/schema.sql`: tables, security rules and the functions the public pages call.
-
-Static files only (GitHub Pages), with Supabase as the database. No build step.
+- `native/`: the phone apps (Capacitor). See [Phone apps](#phone-apps).
 
 ## Clickable prototype
 
@@ -75,7 +88,8 @@ Serve the folder over http for the best results (`npx serve .` or `python3 -m ht
    `main`, root).
 5. **Vercel (optional, same files).** In Vercel: **Add New → Project → Import** `omag-web/vendor-passport`,
    Framework Preset **Other**, no build command, output directory left blank. Every push to `main` deploys.
-   `vercel.json` adds security headers and keeps the admin and vendor pages out of search engines.
+   `vercel.json` adds security headers and keeps the admin and vendor pages out of search engines. Keep
+   `trailingSlash: true` in it: without it `/wall/` stops loading.
    Both hosts can run at once against the same database. Vendor links follow the address admin is opened on.
    **Pull request previews on Vercel use the live database**, so treat them as live.
 6. **Booth QR address.** Every booth QR code opens `https://omag50.vercel.app/passport.html` (`PASSPORT_URL` in
@@ -84,8 +98,12 @@ Serve the folder over http for the best results (`npx serve .` or `python3 -m ht
 
 ### Updating an existing database
 
-`schema.sql` is safe to run again. Running the current version on a database set up before December 2026 adds
-part 2 (booth codes, attendees, stamps) and gives every existing vendor a booth code. Nothing is deleted.
+`schema.sql` is safe to run again, and is written in numbered parts. Parts 1–9 are applied in production.
+A database change goes in as the next numbered part at the end of the file; paste just that part into the
+SQL editor and run it. Running the whole file on an older database adds what's missing and deletes nothing.
+
+Functions that use pgcrypto (`gen_random_bytes`) need `set search_path = public, extensions`, because Supabase
+keeps pgcrypto in the `extensions` schema.
 
 ## Running intake
 
@@ -130,9 +148,31 @@ Vendor text is always displayed as plain text, never HTML.
   anyone who already won that day: the `winners` table allows one prize per person per day. Must be present to
   win: call the winner, then alternates in order, and award the prize to the first one there.
 
+## Phone apps
+
+`native/` wraps the attendee pages as **OMAG 50th** for iPhone, iPad and Android with Capacitor 9
+(`@capacitor/barcode-scanner`, `@capacitor/haptics`). The app ID `org.omag.roadahead` is permanent: never change
+it. `native/scripts/build-www.mjs` copies the attendee pages into `native/www`, so site changes reach the next
+build. Staff pages, the wall and the big screens stay on the website. Details: [native/README.md](native/README.md).
+
+| Workflow | What it does |
+| --- | --- |
+| `ios.yml` (iPhone app) | Check build on every app change. Run it by hand with **upload** to sign and send a build to TestFlight. |
+| `android.yml` (Android app) | Check build on every app change. Run it by hand for a signed `.aab` (versionCode = run number). |
+| `android-check.yml` | Starts the app on an emulator and saves screenshots. |
+
+Signing keys live only in GitHub Secrets. Apple releases are manual; Google Play uses managed publishing.
+
+### After a store review
+
+Once a build is approved: turn off **Test today**, delete the **App Review Test Booth** and the **#0000** test
+attendee. Add them back before the next submission so reviewers can stamp a passport.
+
 ## Still to build
 
-- Matching the badge's existing QR code to an attendee (waiting on a sample badge scan and the export columns)
+- Matching the badge's existing QR code to an attendee, with a check that stops one person claiming another's
+  passport (waiting on a sample badge scan and the registration export columns). It goes in the "other" branch
+  of `QRScan.read` in `js/scan.js`.
 - Moving the full prototype design onto `passport.html` (pass flip, big-screen drawing)
 - Frozen daily snapshot for the drawing and the big-screen display
 
