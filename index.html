@@ -164,6 +164,7 @@
   .getapp { margin-top: 22px; padding: 16px; border-radius: 20px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); }
   .getapp h2 { font-size: 24px; margin: 0 0 4px; } .getapp p { font-size: 13px; color: var(--ink-2); margin: 0 0 12px; }
   .getapp .btn { width: 100%; } .getapp .btn + .btn { margin-top: 8px; }
+  .getapp .linkbtn { display: block; width: 100%; margin-top: 10px; min-height: 40px; border: 0; background: none; color: var(--ink-2); font: 500 13px Inter, system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .iossteps { list-style: none; margin: 4px 0 18px; padding: 0; display: flex; flex-direction: column; gap: 10px; counter-reset: st; }
   .iossteps li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; counter-increment: st; }
   .iossteps li::before { content: counter(st); width: 26px; height: 26px; border-radius: 13px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; flex: none; }
@@ -182,6 +183,7 @@
   <div class="install" id="install" hidden>
     <img src="assets/icons/icon-192.png" alt="">
     <span id="installText">Add OMAG 50th to your home screen for one-tap access during the conference.</span>
+    <a class="btn small" id="installGet" hidden target="_blank" rel="noopener">Get</a>
     <button class="btn small" id="installBtn" hidden>Install</button>
     <button class="btn small" id="installHow" hidden>Show me</button>
     <button class="x" id="installX" aria-label="Dismiss">×</button>
@@ -234,9 +236,11 @@
     </ol>
     <p class="note">Winners must be present at the closing to win. One prize per person per day. OMAG staff and vendors can't win.</p>
     <div class="getapp" id="appBox" hidden>
-      <h2>Put OMAG 50th on your home screen</h2>
-      <p>One tap to the schedule, map and exhibitors, full screen, even with weak signal.</p>
-      <button type="button" class="btn" id="appBtn">Add to home screen</button>
+      <h2>Get the OMAG 50th app</h2>
+      <p>The schedule, map, exhibitors and your passport, with your phone's own scanner. In the app, tap Scan my badge once to bring your passport along.</p>
+      <a class="btn gold" id="appStore" href="https://apps.apple.com/us/app/omag-50th/id6846165370" target="_blank" rel="noopener">Download on the App Store</a>
+      <a class="btn gold" id="playStore" href="https://play.google.com/store/apps/details?id=org.omag.roadahead" target="_blank" rel="noopener">Get it on Google Play</a>
+      <button type="button" class="linkbtn" id="appBtn">Or add this page to your home screen</button>
     </div>
     <div id="winBox" hidden>
       <h2 style="margin: 26px 0 10px">Winners</h2>
@@ -269,7 +273,7 @@
 <script>
 {
   const API = window.PassportAPI, P = window.OMAG50, $ = (id) => document.getElementById(id);
-  const STARS = "omag50-stars", CACHE = "omag50-cache", PASS = "omag50-pass", INSTALL = "omag50-install-dismissed";
+  const STARS = "omag50-stars", CACHE = "omag50-cache", PASS = "omag50-pass", INSTALL = "omag50-getapp-dismissed";
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lasts for this visit */ } },
@@ -664,6 +668,9 @@
 
   /* ---------- add to home screen ---------- */
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /android/i.test(navigator.userAgent);
+  const APP_STORE = "https://apps.apple.com/us/app/omag-50th/id6846165370";
+  const PLAY_STORE = "https://play.google.com/store/apps/details?id=org.omag.roadahead";
   const shareSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
   const addSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
   function howToInstall() {
@@ -683,8 +690,8 @@
     }
     body.appendChild(ol);
     body.appendChild(el("p", "desc", isIOS
-      ? "Then open OMAG 50th from your home screen, go to Passport and tap Scan my badge once. Use Scan a booth in the app from then on: your phone's camera app opens booth signs in Safari instead. Nothing to download from an app store."
-      : "Your passport and starred sessions come with you. Nothing to download from an app store."));
+      ? "Then open OMAG 50th from your home screen, go to Passport and tap Scan my badge once. Use Scan a booth in the app from then on: your phone's camera app opens booth signs in Safari instead."
+      : "Your passport and starred sessions come with you."));
     const btns = el("div", "btns"); const close = el("button", "btn gold", "Done"); close.type = "button"; close.addEventListener("click", closeSheet); btns.appendChild(close);
     body.appendChild(btns); openSheet();
   }
@@ -715,13 +722,25 @@
   addEventListener("hashchange", route);
 
   /* ---------- install hint ---------- */
-  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone || !!window.RoadAheadNative;
+  // On a phone the banner and the Passport box offer the store app; elsewhere both stores,
+  // with "add to home screen" kept as a fallback. Inside the app itself none of this shows.
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone || !!window.RoadAheadNative
+    || document.documentElement.classList.contains("in-app");
+  const storeUrl = isIOS ? APP_STORE : isAndroid ? PLAY_STORE : null;
   let deferred = null;
   if (!standalone) $("appBox").hidden = false;
+  if (isIOS) $("playStore").hidden = true;
+  if (isAndroid) $("appStore").hidden = true;
   const showHint = () => { if (!standalone && !store.get(INSTALL, false)) $("install").hidden = false; };
-  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("installBtn").hidden = false; $("installHow").hidden = true; showHint(); });
+  addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault(); deferred = e;
+    if (!storeUrl) { $("installBtn").hidden = false; $("installHow").hidden = true; showHint(); }
+  });
   addEventListener("appinstalled", () => { $("install").hidden = true; $("appBox").hidden = true; });
-  if (isIOS) { $("installText").textContent = "Add OMAG 50th to your home screen for one-tap access."; $("installHow").hidden = false; showHint(); }
+  if (storeUrl) {
+    $("installText").textContent = isIOS ? "Get the OMAG 50th app from the App Store." : "Get the OMAG 50th app on Google Play.";
+    $("installGet").href = storeUrl; $("installGet").hidden = false; showHint();
+  }
   $("installBtn").addEventListener("click", install);
   $("installHow").addEventListener("click", howToInstall);
   $("appBtn").addEventListener("click", install);
